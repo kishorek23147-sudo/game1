@@ -40,6 +40,7 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
     init() {
       super.init();
       this.hits = 0;
+      this.moves = 0;
       this.completed = false;
       this.selectedBall = null;
       this.draggingBall = null;
@@ -265,6 +266,7 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
     onPointerDown(pos) {
       const hit = this._findBallAt(pos);
       if (hit) {
+        this.moves += 1;
         this.selectedBall = hit;
         this.draggingBall = hit;
         this.dragOffset.x = hit.x - pos.x;
@@ -396,12 +398,14 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         this._spawnSuccessBurst(this.worldWidth / 2, 160);
         this._spawnSuccessBurst(this.worldWidth * 0.28, 220);
         this._spawnSuccessBurst(this.worldWidth * 0.72, 220);
+        const placementScore = matchedCount * 200;
         const timeBonus = Math.max(0, Math.round(500 - this.elapsedTime * 5));
-        const score = 500 + timeBonus;
+        const efficiencyBonus = Math.max(0, 300 - this.moves * 20);
+        const score = placementScore + timeBonus + efficiencyBonus;
         if (this.onComplete) {
           this.onComplete({
             title: "Level 1 Complete!",
-            message: "You mastered gravity, force, friction & momentum!",
+            message: `Placement: +${placementScore} • Time: +${timeBonus} • Efficiency (${this.moves} moves): +${efficiencyBonus}`,
             time: this.elapsedTime,
             matched: matchedCount,
             total: this.targets.length,

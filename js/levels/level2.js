@@ -22,6 +22,7 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       this.bodies = [];
       this.particles = [];
       this.hits = 0;
+      this.moves = 0;
       this.completed = false;
 
       // Player interaction state
@@ -37,6 +38,7 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
     init() {
       super.init();
       this.hits = 0;
+      this.moves = 0;
       this.completed = false;
       this.failed = false;
       this.timeLimit = 60; // seconds
@@ -209,6 +211,7 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
     onPointerDown(pos) {
       const hit = this._findBodyAt(pos);
       if (hit) {
+        this.moves += 1;
         this.selectedBody = hit;
         this.draggingBody = hit;
         this.dragOffset.x = hit.x - pos.x;
@@ -392,15 +395,18 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       if (!this.completed && matchedCount === this.targets.length) {
         this.completed = true;
         this._spawnSuccessBurst(this.worldWidth / 2, 160);
-        const timeBonus = Math.max(0, Math.round(700 - this.elapsedTime * 5));
+        const placementScore = matchedCount * 300;
+        const timeBonus = Math.round(this.timeRemaining * 15);
+        const efficiencyBonus = Math.max(0, 350 - this.moves * 20);
+        const score = placementScore + timeBonus + efficiencyBonus;
         if (this.onComplete) {
           this.onComplete({
             title: "Level 2 Complete!",
-            message: "You conquered moving platforms, ice friction, and narrow passages!",
+            message: `Placement: +${placementScore} • Time Left: +${timeBonus} • Efficiency (${this.moves} moves): +${efficiencyBonus}`,
             time: this.elapsedTime,
             matched: matchedCount,
             total: this.targets.length,
-            score: 800 + timeBonus,
+            score,
           });
         }
       }

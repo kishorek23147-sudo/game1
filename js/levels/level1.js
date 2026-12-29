@@ -385,6 +385,7 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
           matchedCount += 1;
           target.pulse += dt * 4;
           if (!wasMatched) {
+            if (ns.sound) ns.sound.match();
             this._spawnSuccessBurst(target.x + target.width / 2, target.y + 8);
           }
         } else {
@@ -483,6 +484,25 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         const isSelected = b === this.selectedBall;
         const isDragging = b === this.draggingBall;
         const isHovered = b === this.hoveredBall && !isDragging;
+
+        // Smooth movement trail for fast-moving objects
+        if (!isDragging && Math.hypot(b.vx, b.vy) > 95) {
+          b.trail = b.trail || [];
+          b.trail.push({ x: b.x, y: b.y });
+          if (b.trail.length > 8) b.trail.shift();
+          for (let tr = 0; tr < b.trail.length; tr++) {
+            const p = b.trail[tr];
+            const alpha = ((tr + 1) / b.trail.length) * 0.25;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, (b.radius || b.halfW) * (0.35 + 0.45 * (tr / b.trail.length)), 0, Math.PI * 2);
+            ctx.fillStyle = b.color;
+            ctx.globalAlpha = alpha;
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        } else if (b.trail && b.trail.length > 0) {
+          b.trail.length = 0;
+        }
 
         // Selection / hover outline
         if (isSelected || isHovered || isDragging) {

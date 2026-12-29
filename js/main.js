@@ -53,9 +53,11 @@
         loseOverlay.classList.add("hidden");
       },
       onLevelFail() {
+        if (ns.sound) ns.sound.lose();
         loseOverlay.classList.remove("hidden");
       },
       onLevelComplete(index, summary) {
+        if (ns.sound) ns.sound.win();
         victoryTitle.textContent = summary.title || `Level ${index + 1} Complete!`;
         victoryMessage.textContent = summary.message || "Great job mastering these physics concepts!";
         statTime.textContent = `${summary.time.toFixed(1)}s`;
@@ -93,17 +95,21 @@
       },
     });
 
-    // Wire UI buttons
-    btnLevel1.addEventListener("click", () => game.loadLevel(0));
-    btnLevel2.addEventListener("click", () => game.loadLevel(1));
-    btnPause.addEventListener("click", () => game.togglePause());
-    btnResume.addEventListener("click", () => game.togglePause());
-    btnReset.addEventListener("click", () => game.resetLevel());
-    btnReplay.addEventListener("click", () => game.resetLevel());
-    btnNextLevel.addEventListener("click", () => game.loadLevel(1));
-    btnBackL1.addEventListener("click", () => game.loadLevel(0));
-    btnRetryL2.addEventListener("click", () => game.resetLevel());
-    btnGrid.addEventListener("click", () => game.toggleGrid());
+    // Wire UI buttons with tactile sound feedback
+    const withClick = (fn) => () => {
+      if (ns.sound) ns.sound.click();
+      fn();
+    };
+    btnLevel1.addEventListener("click", withClick(() => game.loadLevel(0)));
+    btnLevel2.addEventListener("click", withClick(() => game.loadLevel(1)));
+    btnPause.addEventListener("click", withClick(() => game.togglePause()));
+    btnResume.addEventListener("click", withClick(() => game.togglePause()));
+    btnReset.addEventListener("click", withClick(() => game.resetLevel()));
+    btnReplay.addEventListener("click", withClick(() => game.resetLevel()));
+    btnNextLevel.addEventListener("click", withClick(() => game.loadLevel(1)));
+    btnBackL1.addEventListener("click", withClick(() => game.loadLevel(0)));
+    btnRetryL2.addEventListener("click", withClick(() => game.resetLevel()));
+    btnGrid.addEventListener("click", withClick(() => game.toggleGrid()));
 
     // Responsive canvas resize
     window.addEventListener("resize", () => game.resize());

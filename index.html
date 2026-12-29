@@ -8,58 +8,67 @@
 </head>
 <body>
   <div id="app">
-    <!-- Header Bar -->
+    <!-- Compact Top HUD Bar -->
     <header class="hud-bar">
       <div class="brand">
-        <span class="logo-dot" aria-hidden="true"></span>
-        <h1>Physics Playground</h1>
+        <span class="logo-badge" aria-hidden="true">⚡</span>
+        <div class="brand-text">
+          <h1>Physics Playground</h1>
+          <span class="subtitle">2D Interactive Lab</span>
+        </div>
       </div>
 
       <nav class="level-switcher" aria-label="Level selection">
         <button id="btn-level-1" class="btn btn-tab active" data-level="0">
-          Level 1: Gravity Lab
+          <span class="tab-num">1</span> Gravity Lab
         </button>
         <button id="btn-level-2" class="btn btn-tab" data-level="1">
-          Level 2: Ramp &amp; Motion
+          <span class="tab-num">2</span> Ramp &amp; Motion
         </button>
       </nav>
 
       <div class="controls">
         <button id="btn-pause" class="btn" title="Pause or Resume (Space)">Pause</button>
-        <button id="btn-reset" class="btn" title="Reset Level (R)">Reset</button>
+        <button id="btn-reset" class="btn btn-accent" title="Reset Level (R)">Reset</button>
         <button id="btn-grid" class="btn btn-icon active" title="Toggle Coordinate Grid (G)">Grid</button>
       </div>
     </header>
 
-    <!-- Main Responsive Canvas Container -->
+    <!-- Main Single-Screen Canvas Stage -->
     <main class="canvas-stage" id="canvas-stage">
       <canvas id="game-canvas" width="960" height="540" aria-label="Physics Playground Game Canvas"></canvas>
 
-      <!-- Subtle Status Badge Overlay -->
+      <!-- Live Telemetry Chip -->
       <div class="overlay-badge" id="status-badge">
-        <span id="fps-counter">60 FPS</span>
-        <span class="divider">•</span>
+        <span class="status-dot" aria-hidden="true"></span>
         <span id="state-label">Running</span>
+        <span class="divider">•</span>
+        <span id="fps-counter">60 FPS</span>
       </div>
 
       <!-- Pause Overlay -->
       <div class="pause-overlay hidden" id="pause-overlay">
         <div class="pause-card">
-          <h2>Paused</h2>
-          <p>Press <kbd>Space</kbd> or click Resume to continue exploring.</p>
+          <h2>Simulation Paused</h2>
+          <p>Press <kbd>Space</kbd> or click Resume to continue experimenting.</p>
           <button id="btn-resume" class="btn btn-primary">Resume</button>
         </div>
       </div>
     </main>
 
-    <!-- Footer Info Strip -->
+    <!-- Compact Footer Bar -->
     <footer class="info-bar">
       <div class="level-info">
-        <strong id="level-title">Level 1: Gravity &amp; Bounce Lab</strong>
-        <span id="level-description">Click anywhere inside the canvas to drop a ball and observe gravity.</span>
+        <span class="pill" id="level-title">Level 1: Gravity &amp; Bounce Lab</span>
+        <span id="level-description">Click inside the Object Zone to drop colorful balls and hit the Target Areas.</span>
+      </div>
+      <div class="legend">
+        <span class="legend-item"><i class="swatch swatch-zone"></i>Object Zone</span>
+        <span class="legend-item"><i class="swatch swatch-target"></i>Target Area</span>
+        <span class="legend-item"><i class="swatch swatch-wall"></i>Walls / Ground</span>
       </div>
       <div class="hints">
-        <span><kbd>Click</kbd> Interact</span>
+        <span><kbd>Click</kbd> Drop</span>
         <span><kbd>Space</kbd> Pause</span>
         <span><kbd>R</kbd> Reset</span>
         <span><kbd>G</kbd> Grid</span>

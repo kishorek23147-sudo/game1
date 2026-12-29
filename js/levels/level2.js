@@ -2,53 +2,342 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
 
 (function (ns) {
   /**
-   * Level 2: Inclined Plane & Motion
-   * Colorful single-screen ramp arena with Object Zone, ground platform,
-   * side walls, and a Target Area at the bottom of the slope.
+   * Level 2: Shifting Stage & Narrow Passages
+   * A harder physics challenge featuring oscillating moving platforms,
+   * a low-friction unstable/slippery surface, narrow passages, and a
+   * complex multi-object arrangement.
    */
   class Level2 extends ns.LevelBase {
     constructor(worldWidth, worldHeight) {
       super(worldWidth, worldHeight);
-      this.title = "Level 2: Inclined Plane & Motion";
-      this.description = "Observe acceleration down the ramp. Click anywhere to relaunch the block toward the target.";
+      this.title = "Level 2: Shifting Stage & Passages";
+      this.description = "Navigate moving platforms, a slippery ice surface, and narrow gaps to match all 3 targets.";
+      this.physics = new ns.PhysicsEngine({ gravity: 980, groundFriction: 0.93 });
       this.wallWidth = 22;
       this.groundY = worldHeight - 58;
-      this.rampStart = { x: 110, y: 155 };
-      this.rampEnd = { x: 700, y: worldHeight - 58 };
-      this.blockSize = 44;
-      this.gravity = 540;
-      this.progress = 0;
-      this.speed = 0;
-      this.reachedTarget = false;
+
+      this.movingPlatforms = [];
+      this.staticPlatforms = [];
+      this.targets = [];
+      this.bodies = [];
+      this.particles = [];
+      this.hits = 0;
+      this.completed = false;
+
+      // Player interaction state
+      this.selectedBody = null;
+      this.draggingBody = null;
+      this.hoveredBody = null;
+      this.dragOffset = { x: 0, y: 0 };
+      this.lastDragPos = { x: 0, y: 0 };
+      this.dragVelocity = { x: 0, y: 0 };
+      this.appliedForce = { x: 0, y: 0 };
     }
 
     init() {
       super.init();
-      this.progress = 0;
-      this.speed = 0;
-      this.reachedTarget = false;
+      this.hits = 0;
+      this.completed = false;
+      this.selectedBody = null;
+      this.draggingBody = null;
+      this.hoveredBody = null;
+      this.particles = [];
+
+      // Static obstacles: narrow passage walls + unstable ice ledge
+      this.staticPlatforms = [
+        // Narrow vertical gate divider (leaves a tight passage above & below)
+        { x: 350, y: 120, width: 22, height: 220, friction: 0.85, restitution: 0.5, kind: "wall" },
+        // Second narrower gate on the right
+        { x: 640, y: this.groundY - 190, width: 22, height: 140, friction: 0.85, restitution: 0.5, kind: "wall" },
+        // Unstable slippery ice platform (very low friction)
+        { x: 390, y: this.groundY - 150, width: 230, height: 18, friction: 0.995, restitution: 0.45, kind: "ice" },
+      ];
+
+      // Moving / shifting platforms
+      this.movingPlatforms = [
+        {
+          baseX: 110,
+          baseY: this.groundY - 210,
+          x: 110,
+          y: this.groundY - 210,
+          width: 150,
+          height: 18,
+          axis: "y",
+          amp: 70,
+          speed: 1.5,
+          friction: 0.88,
+          restitution: 0.35,
+          kind: "moving",
+        },
+        {
+          baseX: 430,
+          baseY: 165,
+          x: 430,
+          y: 165,
+          width: 120,
+          height: 16,
+          axis: "x",
+          amp: 70,
+          speed: 1.9,
+          friction: 0.88,
+          restitution: 0.4,
+          kind: "moving",
+        },
+      ];
+
+      // Target zones tucked across the stage
+      this.targets = [
+        {
+          x: 70,
+          y: this.groundY - 46,
+          width: 135,
+          height: 46,
+          label: "BALL ZONE",
+          expectedKind: "ball",
+          matched: false,
+          wrongWarning: false,
+          pulse: 0,
+        },
+        {
+          x: 440,
+          y: this.groundY - 46,
+          width: 135,
+          height: 46,
+          label: "BOX ZONE",
+          expectedKind: "box",
+          matched: false,
+          wrongWarning: false,
+          pulse: 0,
+        },
+        {
+          x: 760,
+          y: this.groundY - 46,
+          width: 135,
+          height: 46,
+          label: "WEIGHT ZONE",
+          expectedKind: "weight",
+          matched: false,
+          wrongWarning: false,
+          pulse: 0,
+        },
+      ];
+
+      // Complex starting arrangement on opposite sides of narrow passages
+      this.bodies = [
+        this.physics.initBody({
+          id: "BALL",
+          kind: "ball",
+          shape: "circle",
+          isPlayer: true,
+          x: 780,
+          y: 140,
+          radius: 22,
+          mass: 1.2,
+          restitution: 0.9,
+          friction: 0.99,
+          color: "#0ea5e9",
+        }),
+        this.physics.initBody({
+          id: "BOX",
+          kind: "box",
+          shape: "rect",
+          x: 185,
+          y: 150,
+          width: 44,
+          height: 44,
+          mass: 4.0,
+          restitution: 0.38,
+          friction: 0.84,
+          color: "#d97706",
+        }),
+        this.physics.initBody({
+          id: "WEIGHT",
+          kind: "weight",
+          shape: "circle",
+          x: 505,
+          y: 260,
+          radius: 24,
+          mass: 11.0,
+          restitution: 0.12,
+          friction: 0.72,
+          color: "#1e293b",
+        }),
+      ];
+      this.selectedBody = this.bodies[0];
     }
 
-    onPointerDown() {
-      this.init();
+    _spawnSuccessBurst(x, y) {
+      const colors = ["#22c55e", "#eab308", "#0ea5e9", "#ec4899", "#a855f7"];
+      for (let i = 0; i < 16; i++) {
+        const angle = -Math.PI * Math.random();
+        const speed = 90 + Math.random() * 190;
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 60,
+          size: 4 + Math.random() * 4,
+          color: colors[i % colors.length],
+          life: 0.55 + Math.random() * 0.45,
+        });
+      }
     }
 
-    update(dt) {
+    _findBodyAt(pos) {
+      for (let i = this.bodies.length - 1; i >= 0; i--) {
+        const b = this.bodies[i];
+        if (b.shape === "rect") {
+          if (Math.abs(pos.x - b.x) <= b.halfW + 6 && Math.abs(pos.y - b.y) <= b.halfH + 6) {
+            return b;
+          }
+        } else if (Math.hypot(pos.x - b.x, pos.y - b.y) <= b.radius + 6) {
+          return b;
+        }
+      }
+      return null;
+    }
+
+    onPointerDown(pos) {
+      const hit = this._findBodyAt(pos);
+      if (hit) {
+        this.selectedBody = hit;
+        this.draggingBody = hit;
+        this.dragOffset.x = hit.x - pos.x;
+        this.dragOffset.y = hit.y - pos.y;
+        this.lastDragPos.x = hit.x;
+        this.lastDragPos.y = hit.y;
+        this.dragVelocity.x = 0;
+        this.dragVelocity.y = 0;
+        hit.vx = 0;
+        hit.vy = 0;
+      }
+    }
+
+    onPointerMove(pos) {
+      if (this.draggingBody) {
+        const b = this.draggingBody;
+        const hw = b.halfW || b.radius;
+        const hh = b.halfH || b.radius;
+        const nextX = Math.max(this.wallWidth + hw, Math.min(this.worldWidth - this.wallWidth - hw, pos.x + this.dragOffset.x));
+        const nextY = Math.max(hh + 4, Math.min(this.groundY - hh, pos.y + this.dragOffset.y));
+
+        const dvx = (nextX - this.lastDragPos.x) * 28;
+        const dvy = (nextY - this.lastDragPos.y) * 28;
+        this.dragVelocity.x = this.dragVelocity.x * 0.5 + dvx * 0.5;
+        this.dragVelocity.y = this.dragVelocity.y * 0.5 + dvy * 0.5;
+
+        this.lastDragPos.x = b.x;
+        this.lastDragPos.y = b.y;
+        b.x = nextX;
+        b.y = nextY;
+        return;
+      }
+      this.hoveredBody = this._findBodyAt(pos);
+    }
+
+    onPointerUp() {
+      if (!this.draggingBody) return;
+      const b = this.draggingBody;
+      const throwFactor = Math.min(1, 2.5 / Math.sqrt(b.mass));
+      const maxSpeed = 850 * throwFactor;
+      b.vx = Math.max(-maxSpeed, Math.min(maxSpeed, this.dragVelocity.x * throwFactor));
+      b.vy = Math.max(-maxSpeed, Math.min(maxSpeed, this.dragVelocity.y * throwFactor));
+      this.draggingBody = null;
+      this.dragVelocity.x = 0;
+      this.dragVelocity.y = 0;
+    }
+
+    update(dt, input) {
       super.update(dt);
 
-      const dx = this.rampEnd.x - this.rampStart.x;
-      const dy = this.rampEnd.y - this.rampStart.y;
-      const length = Math.hypot(dx, dy);
-      const angle = Math.atan2(dy, dx);
+      // Oscillate moving platforms
+      for (let i = 0; i < this.movingPlatforms.length; i++) {
+        const mp = this.movingPlatforms[i];
+        if (mp.axis === "x") {
+          mp.x = mp.baseX + Math.sin(this.elapsedTime * mp.speed) * mp.amp;
+        } else {
+          mp.y = mp.baseY + Math.sin(this.elapsedTime * mp.speed) * mp.amp;
+        }
+      }
 
-      const accel = this.gravity * Math.sin(angle);
-      if (this.progress < 1) {
-        this.speed += accel * dt;
-        this.progress += (this.speed * dt) / length;
-        if (this.progress >= 1) {
-          this.progress = 1;
-          this.speed = 0;
-          this.reachedTarget = true;
+      // Keyboard force control
+      this.appliedForce.x = 0;
+      this.appliedForce.y = 0;
+      if (input && this.selectedBody && this.selectedBody !== this.draggingBody) {
+        const pushStrength = 2800;
+        if (input.isKeyDown("ArrowLeft") || input.isKeyDown("KeyA")) this.appliedForce.x -= pushStrength;
+        if (input.isKeyDown("ArrowRight") || input.isKeyDown("KeyD")) this.appliedForce.x += pushStrength;
+        if (input.isKeyDown("ArrowUp") || input.isKeyDown("KeyW")) this.appliedForce.y -= pushStrength * 1.65;
+        if (input.isKeyDown("ArrowDown") || input.isKeyDown("KeyS")) this.appliedForce.y += pushStrength;
+        if (this.appliedForce.x !== 0 || this.appliedForce.y !== 0) {
+          this.physics.applyForce(this.selectedBody, this.appliedForce.x, this.appliedForce.y);
+        }
+      }
+
+      const allPlatforms = this.staticPlatforms.concat(this.movingPlatforms);
+      this.physics.step(
+        this.bodies,
+        dt,
+        {
+          minX: this.wallWidth,
+          maxX: this.worldWidth - this.wallWidth,
+          groundY: this.groundY,
+          platforms: allPlatforms,
+        },
+        { skipBody: this.draggingBody }
+      );
+
+      // Particles
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const pt = this.particles[i];
+        pt.vy += 260 * dt;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) this.particles.splice(i, 1);
+      }
+
+      // Validate targets
+      let matchedCount = 0;
+      for (let t = 0; t < this.targets.length; t++) {
+        const target = this.targets[t];
+        const wasMatched = target.matched;
+        target.matched = false;
+        target.wrongWarning = false;
+
+        for (let i = 0; i < this.bodies.length; i++) {
+          const b = this.bodies[i];
+          if (b === this.draggingBody) continue;
+          const insideX = b.x >= target.x && b.x <= target.x + target.width;
+          const insideY = b.y + b.halfH >= target.y && b.y - b.halfH <= target.y + target.height + 6;
+          if (insideX && insideY) {
+            if (b.kind === target.expectedKind) target.matched = true;
+            else target.wrongWarning = true;
+          }
+        }
+        if (target.matched) {
+          matchedCount += 1;
+          target.pulse += dt * 4;
+          if (!wasMatched) this._spawnSuccessBurst(target.x + target.width / 2, target.y + 8);
+        } else {
+          target.pulse = 0;
+        }
+      }
+      this.hits = matchedCount;
+
+      if (!this.completed && matchedCount === this.targets.length) {
+        this.completed = true;
+        this._spawnSuccessBurst(this.worldWidth / 2, 160);
+        const timeBonus = Math.max(0, Math.round(700 - this.elapsedTime * 5));
+        if (this.onComplete) {
+          this.onComplete({
+            title: "Level 2 Complete!",
+            message: "You conquered moving platforms, ice friction, and narrow passages!",
+            time: this.elapsedTime,
+            matched: matchedCount,
+            total: this.targets.length,
+            score: 800 + timeBonus,
+          });
         }
       }
     }
@@ -56,66 +345,175 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
     render(ctx, renderer) {
       renderer.drawArena(this.groundY, this.wallWidth);
 
-      // Object Zone at top of ramp
-      renderer.drawObjectZone(60, 74, 150, 96, "LAUNCH ZONE");
-
-      // Target Area at bottom of ramp
-      renderer.drawTargetArea(
-        this.rampEnd.x + 12,
-        this.groundY - 32,
-        180,
-        32,
-        "GOAL AREA",
-        this.reachedTarget
-      );
-
-      const dx = this.rampEnd.x - this.rampStart.x;
-      const dy = this.rampEnd.y - this.rampStart.y;
-      const angle = Math.atan2(dy, dx);
-
+      // Draw static walls & slippery ice ledge
       ctx.save();
-      // Inclined plane body
-      const rampGrad = ctx.createLinearGradient(0, this.rampStart.y, 0, this.rampEnd.y);
-      rampGrad.addColorStop(0, "#fbbf24");
-      rampGrad.addColorStop(1, "#d97706");
-      ctx.beginPath();
-      ctx.moveTo(this.rampStart.x, this.rampStart.y);
-      ctx.lineTo(this.rampEnd.x, this.rampEnd.y);
-      ctx.lineTo(this.rampStart.x, this.rampEnd.y);
-      ctx.closePath();
-      ctx.fillStyle = rampGrad;
-      ctx.fill();
-      ctx.strokeStyle = "#92400e";
-      ctx.lineWidth = 3;
-      ctx.stroke();
+      for (let i = 0; i < this.staticPlatforms.length; i++) {
+        const p = this.staticPlatforms[i];
+        if (p.kind === "ice") {
+          ctx.fillStyle = "#bae6fd";
+          ctx.strokeStyle = "#0284c7";
+          ctx.lineWidth = 2;
+          ctx.fillRect(p.x, p.y, p.width, p.height);
+          ctx.strokeRect(p.x, p.y, p.width, p.height);
+          ctx.fillStyle = "#0369a1";
+          ctx.font = "700 10px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("SLIPPERY ICE (LOW FRICTION)", p.x + p.width / 2, p.y + 12);
+        } else {
+          ctx.fillStyle = "#475569";
+          ctx.strokeStyle = "#1e293b";
+          ctx.lineWidth = 2;
+          ctx.fillRect(p.x, p.y, p.width, p.height);
+          ctx.strokeRect(p.x, p.y, p.width, p.height);
+        }
+      }
 
-      // Sliding block
-      const bx = this.rampStart.x + dx * this.progress;
-      const by = this.rampStart.y + dy * this.progress;
-
-      ctx.translate(bx, by);
-      ctx.rotate(angle);
-      ctx.fillStyle = "#3b82f6";
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 3;
-      ctx.fillRect(-this.blockSize / 2, -this.blockSize, this.blockSize, this.blockSize);
-      ctx.strokeRect(-this.blockSize / 2, -this.blockSize, this.blockSize, this.blockSize);
+      // Draw moving platforms
+      for (let i = 0; i < this.movingPlatforms.length; i++) {
+        const mp = this.movingPlatforms[i];
+        ctx.fillStyle = "#f59e0b";
+        ctx.strokeStyle = "#92400e";
+        ctx.lineWidth = 2;
+        ctx.fillRect(mp.x, mp.y, mp.width, mp.height);
+        ctx.strokeRect(mp.x, mp.y, mp.width, mp.height);
+        ctx.fillStyle = "#78350f";
+        ctx.font = "700 9px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("MOVING", mp.x + mp.width / 2, mp.y + 12);
+      }
       ctx.restore();
 
-      const degrees = Math.round((angle * 180) / Math.PI);
+      // Target zones
+      for (let i = 0; i < this.targets.length; i++) {
+        const t = this.targets[i];
+        ctx.save();
+        const glow = t.matched ? 0.3 + Math.sin(t.pulse) * 0.1 : 0.16;
+        ctx.fillStyle = t.matched
+          ? `rgba(34, 197, 94, ${glow})`
+          : t.wrongWarning
+          ? "rgba(249, 115, 22, 0.2)"
+          : "rgba(34, 197, 94, 0.14)";
+        ctx.strokeStyle = t.matched ? "#15803d" : t.wrongWarning ? "#ea580c" : "#16a34a";
+        ctx.lineWidth = t.matched ? 3 : 2;
+        if (!t.matched) ctx.setLineDash([6, 4]);
+        ctx.fillRect(t.x, t.y, t.width, t.height);
+        ctx.strokeRect(t.x, t.y, t.width, t.height);
+        ctx.setLineDash([]);
+        ctx.fillStyle = t.matched ? "#14532d" : t.wrongWarning ? "#9a3412" : "#15803d";
+        ctx.font = "700 11px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(t.matched ? `✓ ${t.label}` : t.wrongWarning ? "WRONG OBJECT" : t.label, t.x + t.width / 2, t.y + 15);
+        ctx.restore();
+      }
+
+      // Draw movable objects
+      ctx.save();
+      for (let i = 0; i < this.bodies.length; i++) {
+        const b = this.bodies[i];
+        const isSelected = b === this.selectedBody;
+        const isDragging = b === this.draggingBody;
+        const isHovered = b === this.hoveredBody && !isDragging;
+
+        if (isSelected || isHovered || isDragging) {
+          ctx.strokeStyle = isDragging ? "#f59e0b" : isSelected ? "#0284c7" : "rgba(2, 132, 199, 0.5)";
+          ctx.lineWidth = isDragging ? 3 : 2;
+          if (isSelected && !isDragging) ctx.setLineDash([5, 4]);
+          if (b.shape === "rect") {
+            const pad = isDragging ? 7 : 5;
+            ctx.strokeRect(b.x - b.halfW - pad, b.y - b.halfH - pad, b.width + pad * 2, b.height + pad * 2);
+          } else {
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.radius + (isDragging ? 8 : 5), 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.setLineDash([]);
+        }
+
+        if (b.shape === "rect") {
+          ctx.fillStyle = b.color;
+          ctx.strokeStyle = "#78350f";
+          ctx.lineWidth = 2.5;
+          ctx.fillRect(b.x - b.halfW, b.y - b.halfH, b.width, b.height);
+          ctx.strokeRect(b.x - b.halfW, b.y - b.halfH, b.width, b.height);
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "700 10px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(`${b.mass}kg`, b.x, b.y + 4);
+        } else {
+          if (b.kind === "weight") {
+            ctx.strokeStyle = "#475569";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(b.x, b.y - b.radius + 2, 8, Math.PI, 0);
+            ctx.stroke();
+          }
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+          ctx.fillStyle = b.color;
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = "#ffffff";
+          ctx.stroke();
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "700 10px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(b.isPlayer ? "P" : `${b.mass}kg`, b.x, b.y + 4);
+        }
+
+        // Velocity vector
+        if (isSelected && !isDragging && Math.hypot(b.vx, b.vy) > 15) {
+          const vx = b.x + Math.max(-70, Math.min(70, b.vx * 0.12));
+          const vy = b.y + Math.max(-70, Math.min(70, b.vy * 0.12));
+          ctx.beginPath();
+          ctx.moveTo(b.x, b.y);
+          ctx.lineTo(vx, vy);
+          ctx.strokeStyle = "rgba(2, 132, 199, 0.75)";
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
+        // Applied force vector
+        if (isSelected && !isDragging && (this.appliedForce.x !== 0 || this.appliedForce.y !== 0)) {
+          const fx = b.x + Math.max(-75, Math.min(75, this.appliedForce.x * 0.018));
+          const fy = b.y + Math.max(-75, Math.min(75, this.appliedForce.y * 0.018));
+          ctx.beginPath();
+          ctx.moveTo(b.x, b.y);
+          ctx.lineTo(fx, fy);
+          ctx.strokeStyle = "#16a34a";
+          ctx.lineWidth = 3.5;
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      // Particles
+      if (this.particles.length > 0) {
+        ctx.save();
+        for (let i = 0; i < this.particles.length; i++) {
+          const pt = this.particles[i];
+          ctx.globalAlpha = Math.max(0, Math.min(1, pt.life));
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
       renderer.drawLabel(
-        `LEVEL 2  •  Angle: ${degrees}°  |  Speed: ${Math.round(this.speed)} px/s`,
+        `LEVEL 2  •  Challenges: ${this.hits} / ${this.targets.length}${
+          this.hits === this.targets.length ? "  ★ LEVEL COMPLETE!" : ""
+        }`,
         38,
         34,
-        "#0f172a",
+        this.hits === this.targets.length ? "#15803d" : "#0f172a",
         "700 13px system-ui, sans-serif"
       );
       renderer.drawLabel(
-        "Click canvas to relaunch block",
+        "Shifting Platforms • Slippery Ice • Narrow Passages",
         38,
         54,
-        "#334155",
-        "12px ui-monospace, SFMono-Regular, Menlo, monospace"
+        "#475569",
+        "600 12px ui-monospace, SFMono-Regular, Menlo, monospace"
       );
     }
   }

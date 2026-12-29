@@ -625,6 +625,55 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         "700 12px ui-monospace, SFMono-Regular, Menlo, monospace"
       );
 
+      // Compact Physics Concepts card (top-right inside canvas)
+      ctx.save();
+      const cardX = this.worldWidth - 266;
+      const cardY = 14;
+      const cardW = 232;
+      const cardH = 88;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.7)";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(cardX, cardY, cardW, cardH);
+      ctx.strokeRect(cardX, cardY, cardW, cardH);
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "700 11px system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("PHYSICS CONCEPTS", cardX + 10, cardY + 18);
+
+      ctx.fillStyle = "#334155";
+      ctx.font = "11px system-ui, sans-serif";
+      ctx.fillText("• Gravity pulls objects downward", cardX + 10, cardY + 36);
+      ctx.fillText("• Force (WASD) creates acceleration", cardX + 10, cardY + 51);
+      ctx.fillText("• Friction slows sliding on surfaces", cardX + 10, cardY + 66);
+      ctx.fillText("• Momentum = mass × velocity", cardX + 10, cardY + 81);
+      ctx.restore();
+
+      // Contextual hint guiding the player to the next unmatched target
+      const wrongTarget = this.targets.find((t) => t.wrongWarning);
+      const nextTarget = this.targets.find((t) => !t.matched);
+      let hint = "";
+      if (this.hits === this.targets.length) {
+        hint = "Great job! All objects matched using gravity, force & momentum.";
+      } else if (wrongTarget) {
+        hint = `Hint: ${wrongTarget.label} needs a ${wrongTarget.expectedKind.toUpperCase()} — drag the wrong object out!`;
+      } else if (this.draggingBall) {
+        hint = `Hint: Release to drop or flick ${this.draggingBall.id} toward its matching zone.`;
+      } else if (nextTarget) {
+        hint = `Hint: Move a ${nextTarget.expectedKind.toUpperCase()} into the ${nextTarget.label} (drag or push with WASD).`;
+      }
+      if (hint) {
+        renderer.drawLabel(
+          hint,
+          this.worldWidth / 2,
+          this.worldHeight - 16,
+          "#fef9c3",
+          "600 12px system-ui, sans-serif",
+          "center"
+        );
+      }
+
       // Level complete celebration card
       if (this.hits === this.targets.length) {
         const cw = 340;

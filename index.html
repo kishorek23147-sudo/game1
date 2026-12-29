@@ -54,6 +54,33 @@
           <button id="btn-resume" class="btn btn-primary">Resume</button>
         </div>
       </div>
+
+      <!-- Level Complete Victory Overlay -->
+      <div class="pause-overlay hidden" id="victory-overlay">
+        <div class="pause-card victory-card">
+          <div class="victory-icon" aria-hidden="true">🏆</div>
+          <h2 id="victory-title">Level 1 Complete!</h2>
+          <p id="victory-message">All physics challenges solved!</p>
+          <div class="score-summary">
+            <div class="score-stat">
+              <span class="stat-label">Time</span>
+              <strong id="stat-time">0.0s</strong>
+            </div>
+            <div class="score-stat">
+              <span class="stat-label">Targets</span>
+              <strong id="stat-targets">3 / 3</strong>
+            </div>
+            <div class="score-stat">
+              <span class="stat-label">Score</span>
+              <strong id="stat-score">1000</strong>
+            </div>
+          </div>
+          <div class="victory-actions">
+            <button id="btn-replay" class="btn">Replay Level</button>
+            <button id="btn-next-level" class="btn btn-primary">Proceed to Level 2 →</button>
+          </div>
+        </div>
+      </div>
     </main>
 
     <!-- Compact Footer Bar -->

@@ -40,6 +40,7 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
     init() {
       super.init();
       this.hits = 0;
+      this.completed = false;
       this.selectedBall = null;
       this.draggingBall = null;
       this.hoveredBall = null;
@@ -389,6 +390,25 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         }
       }
       this.hits = matchedCount;
+
+      if (!this.completed && matchedCount === this.targets.length) {
+        this.completed = true;
+        this._spawnSuccessBurst(this.worldWidth / 2, 160);
+        this._spawnSuccessBurst(this.worldWidth * 0.28, 220);
+        this._spawnSuccessBurst(this.worldWidth * 0.72, 220);
+        const timeBonus = Math.max(0, Math.round(500 - this.elapsedTime * 5));
+        const score = 500 + timeBonus;
+        if (this.onComplete) {
+          this.onComplete({
+            title: "Level 1 Complete!",
+            message: "You mastered gravity, force, friction & momentum!",
+            time: this.elapsedTime,
+            matched: matchedCount,
+            total: this.targets.length,
+            score,
+          });
+        }
+      }
 
       this.physics.step(
         this.balls,

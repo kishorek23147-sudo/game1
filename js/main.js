@@ -11,6 +11,14 @@
     const btnGrid = document.getElementById("btn-grid");
 
     const pauseOverlay = document.getElementById("pause-overlay");
+    const victoryOverlay = document.getElementById("victory-overlay");
+    const victoryTitle = document.getElementById("victory-title");
+    const victoryMessage = document.getElementById("victory-message");
+    const statTime = document.getElementById("stat-time");
+    const statTargets = document.getElementById("stat-targets");
+    const statScore = document.getElementById("stat-score");
+    const btnReplay = document.getElementById("btn-replay");
+    const btnNextLevel = document.getElementById("btn-next-level");
     const fpsCounter = document.getElementById("fps-counter");
     const stateLabel = document.getElementById("state-label");
     const levelTitle = document.getElementById("level-title");
@@ -27,10 +35,22 @@
 
     const game = new ns.Game(canvas, stage, levels, {
       onLevelChange(index, info) {
+        victoryOverlay.classList.add("hidden");
         btnLevel1.classList.toggle("active", index === 0);
         btnLevel2.classList.toggle("active", index === 1);
         levelTitle.textContent = info.title;
         levelDescription.textContent = info.description;
+      },
+      onReset() {
+        victoryOverlay.classList.add("hidden");
+      },
+      onLevelComplete(index, summary) {
+        victoryTitle.textContent = summary.title || `Level ${index + 1} Complete!`;
+        victoryMessage.textContent = summary.message || "Great job mastering these physics concepts!";
+        statTime.textContent = `${summary.time.toFixed(1)}s`;
+        statTargets.textContent = `${summary.matched} / ${summary.total}`;
+        statScore.textContent = `${summary.score}`;
+        victoryOverlay.classList.remove("hidden");
       },
       onPauseChange(paused) {
         pauseOverlay.classList.toggle("hidden", !paused);
@@ -51,6 +71,8 @@
     btnPause.addEventListener("click", () => game.togglePause());
     btnResume.addEventListener("click", () => game.togglePause());
     btnReset.addEventListener("click", () => game.resetLevel());
+    btnReplay.addEventListener("click", () => game.resetLevel());
+    btnNextLevel.addEventListener("click", () => game.loadLevel(1));
     btnGrid.addEventListener("click", () => game.toggleGrid());
 
     // Responsive canvas resize

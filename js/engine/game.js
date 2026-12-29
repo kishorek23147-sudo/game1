@@ -68,6 +68,11 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       if (index < 0 || index >= this.levels.length) return;
       this.currentLevelIndex = index;
       this.currentLevel = this.levels[index];
+      this.currentLevel.onComplete = (summary) => {
+        if (this.callbacks.onLevelComplete) {
+          this.callbacks.onLevelComplete(this.currentLevelIndex, summary);
+        }
+      };
       this.currentLevel.init();
 
       if (this.callbacks.onLevelChange) {
@@ -78,6 +83,9 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
     resetLevel() {
       if (this.currentLevel) {
         this.currentLevel.reset();
+        if (this.callbacks.onReset) {
+          this.callbacks.onReset();
+        }
       }
     }
 

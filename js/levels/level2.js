@@ -250,13 +250,34 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
     update(dt, input) {
       super.update(dt);
 
-      // Oscillate moving platforms
+      // Oscillate moving platforms and track velocity for surface carry/impulse
       for (let i = 0; i < this.movingPlatforms.length; i++) {
         const mp = this.movingPlatforms[i];
+        const prevX = mp.x;
+        const prevY = mp.y;
         if (mp.axis === "x") {
           mp.x = mp.baseX + Math.sin(this.elapsedTime * mp.speed) * mp.amp;
         } else {
           mp.y = mp.baseY + Math.sin(this.elapsedTime * mp.speed) * mp.amp;
+        }
+        mp.vx = dt > 0 ? (mp.x - prevX) / dt : 0;
+        mp.vy = dt > 0 ? (mp.y - prevY) / dt : 0;
+      }
+
+      // Carry objects resting on moving platforms
+      for (let i = 0; i < this.bodies.length; i++) {
+        const b = this.bodies[i];
+        if (b === this.draggingBody) continue;
+        for (let p = 0; p < this.movingPlatforms.length; p++) {
+          const mp = this.movingPlatforms[p];
+          const onTop =
+            b.x >= mp.x - b.halfW &&
+            b.x <= mp.x + mp.width + b.halfW &&
+            Math.abs(b.y + b.halfH - mp.y) <= 6;
+          if (onTop) {
+            b.x += mp.vx * dt;
+            b.y += mp.vy * dt;
+          }
         }
       }
 
@@ -379,8 +400,25 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         ctx.fillStyle = "#78350f";
         ctx.font = "700 9px system-ui, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("MOVING", mp.x + mp.width / 2, mp.y + 12);
+        ctx.fillText(mp.axis === "x" ? "← MOVING →" : "↕ MOVING", mp.x + mp.width / 2, mp.y + 12);
       }
+
+      // Rotating central indicator hazard/spinner
+      const rotX = 505;
+      const rotY = 345;
+      ctx.save();
+      ctx.translate(rotX, rotY);
+      ctx.rotate(this.elapsedTime * 1.4);
+      ctx.fillStyle = "#8b5cf6";
+      ctx.strokeStyle = "#4c1d95";
+      ctx.lineWidth = 2;
+      ctx.fillRect(-46, -6, 92, 12);
+      ctx.strokeRect(-46, -6, 92, 12);
+      ctx.beginPath();
+      ctx.arc(0, 0, 7, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.restore();
       ctx.restore();
 
       // Target zones

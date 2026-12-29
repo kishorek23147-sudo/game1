@@ -133,6 +133,9 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
 
         if (!this.isPaused && this.currentLevel) {
           this.currentLevel.update(dt, this.input);
+          if (this.callbacks.onHudUpdate) {
+            this.callbacks.onHudUpdate(this.currentLevelIndex, this.currentLevel);
+          }
         }
 
         this._render();

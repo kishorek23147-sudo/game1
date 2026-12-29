@@ -26,6 +26,9 @@
     const stateLabel = document.getElementById("state-label");
     const levelTitle = document.getElementById("level-title");
     const levelDescription = document.getElementById("level-description");
+    const hudTargets = document.getElementById("hud-targets");
+    const hudScore = document.getElementById("hud-score");
+    const hudTimer = document.getElementById("hud-timer");
 
     const logicalWidth = 960;
     const logicalHeight = 540;
@@ -70,6 +73,23 @@
       },
       onFpsUpdate(fps) {
         fpsCounter.textContent = `${fps} FPS`;
+      },
+      onHudUpdate(index, level) {
+        const matched = level.hits || 0;
+        const total = (level.targets && level.targets.length) || 0;
+        hudTargets.textContent = `Targets: ${matched}/${total}`;
+
+        if (index === 1 && level.timeRemaining !== undefined) {
+          const secs = Math.ceil(level.timeRemaining);
+          hudTimer.textContent = `⏱ ${String(secs).padStart(2, "0")}s`;
+          const liveScore = matched * 300 + Math.round(level.timeRemaining * 15);
+          hudScore.textContent = `Score: ${liveScore}`;
+        } else {
+          const secs = Math.floor(level.elapsedTime || 0);
+          hudTimer.textContent = `${String(secs).padStart(2, "0")}s`;
+          const liveScore = matched * 200;
+          hudScore.textContent = `Score: ${liveScore}`;
+        }
       },
     });
 

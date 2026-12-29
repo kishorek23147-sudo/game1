@@ -12,6 +12,9 @@
 
     const pauseOverlay = document.getElementById("pause-overlay");
     const victoryOverlay = document.getElementById("victory-overlay");
+    const loseOverlay = document.getElementById("lose-overlay");
+    const btnBackL1 = document.getElementById("btn-back-l1");
+    const btnRetryL2 = document.getElementById("btn-retry-l2");
     const victoryTitle = document.getElementById("victory-title");
     const victoryMessage = document.getElementById("victory-message");
     const statTime = document.getElementById("stat-time");
@@ -36,6 +39,7 @@
     const game = new ns.Game(canvas, stage, levels, {
       onLevelChange(index, info) {
         victoryOverlay.classList.add("hidden");
+        loseOverlay.classList.add("hidden");
         btnLevel1.classList.toggle("active", index === 0);
         btnLevel2.classList.toggle("active", index === 1);
         levelTitle.textContent = info.title;
@@ -43,6 +47,10 @@
       },
       onReset() {
         victoryOverlay.classList.add("hidden");
+        loseOverlay.classList.add("hidden");
+      },
+      onLevelFail() {
+        loseOverlay.classList.remove("hidden");
       },
       onLevelComplete(index, summary) {
         victoryTitle.textContent = summary.title || `Level ${index + 1} Complete!`;
@@ -73,6 +81,8 @@
     btnReset.addEventListener("click", () => game.resetLevel());
     btnReplay.addEventListener("click", () => game.resetLevel());
     btnNextLevel.addEventListener("click", () => game.loadLevel(1));
+    btnBackL1.addEventListener("click", () => game.loadLevel(0));
+    btnRetryL2.addEventListener("click", () => game.resetLevel());
     btnGrid.addEventListener("click", () => game.toggleGrid());
 
     // Responsive canvas resize

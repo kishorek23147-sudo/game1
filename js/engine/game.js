@@ -73,6 +73,11 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
           this.callbacks.onLevelComplete(this.currentLevelIndex, summary);
         }
       };
+      this.currentLevel.onFail = () => {
+        if (this.callbacks.onLevelFail) {
+          this.callbacks.onLevelFail(this.currentLevelIndex);
+        }
+      };
       this.currentLevel.init();
 
       if (this.callbacks.onLevelChange) {

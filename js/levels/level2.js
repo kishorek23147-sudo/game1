@@ -38,6 +38,9 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       super.init();
       this.hits = 0;
       this.completed = false;
+      this.failed = false;
+      this.timeLimit = 60; // seconds
+      this.timeRemaining = this.timeLimit;
       this.selectedBody = null;
       this.draggingBody = null;
       this.hoveredBody = null;
@@ -248,7 +251,16 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
     }
 
     update(dt, input) {
+      if (this.completed || this.failed) return;
       super.update(dt);
+
+      // Countdown timer
+      this.timeRemaining = Math.max(0, this.timeRemaining - dt);
+      if (this.timeRemaining <= 0 && !this.completed) {
+        this.failed = true;
+        if (this.onFail) this.onFail();
+        return;
+      }
 
       // Oscillate moving platforms and track velocity for surface carry/impulse
       for (let i = 0; i < this.movingPlatforms.length; i++) {
@@ -553,6 +565,26 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         "#475569",
         "600 12px ui-monospace, SFMono-Regular, Menlo, monospace"
       );
+
+      // Prominent Countdown Timer Pill (top-center)
+      const secs = Math.ceil(this.timeRemaining);
+      const isUrgent = secs <= 10;
+      const isWarn = secs <= 20 && !isUrgent;
+      const timerW = 140;
+      const timerH = 38;
+      const timerX = (this.worldWidth - timerW) / 2;
+      const timerY = 12;
+      ctx.save();
+      ctx.fillStyle = isUrgent ? "#fee2e2" : isWarn ? "#fef3c7" : "rgba(255,255,255,0.92)";
+      ctx.strokeStyle = isUrgent ? "#dc2626" : isWarn ? "#d97706" : "#0284c7";
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(timerX, timerY, timerW, timerH);
+      ctx.strokeRect(timerX, timerY, timerW, timerH);
+      ctx.fillStyle = isUrgent ? "#b91c1c" : isWarn ? "#92400e" : "#0f172a";
+      ctx.font = "800 17px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`⏱ ${String(secs).padStart(2, "0")}s`, this.worldWidth / 2, timerY + 25);
+      ctx.restore();
     }
   }
 

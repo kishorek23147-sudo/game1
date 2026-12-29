@@ -81,6 +81,19 @@
           </div>
         </div>
       </div>
+
+      <!-- Time Up / Lose State Overlay -->
+      <div class="pause-overlay hidden" id="lose-overlay">
+        <div class="pause-card" style="border: 2px solid #ef4444;">
+          <div class="victory-icon" aria-hidden="true">⏰</div>
+          <h2 style="color: #dc2626;">Time's Up!</h2>
+          <p>The countdown reached zero before all targets were matched.</p>
+          <div class="victory-actions">
+            <button id="btn-back-l1" class="btn">Back to Level 1</button>
+            <button id="btn-retry-l2" class="btn btn-primary" style="background:#dc2626;border-color:#b91c1c;">Retry Level 2</button>
+          </div>
+        </div>
+      </div>
     </main>
 
     <!-- Compact Footer Bar -->

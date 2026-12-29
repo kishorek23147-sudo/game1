@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Physics Playground</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Header Bar -->
+    <header class="hud-bar">
+      <div class="brand">
+        <span class="logo-dot" aria-hidden="true"></span>
+        <h1>Physics Playground</h1>
+      </div>
+
+      <nav class="level-switcher" aria-label="Level selection">
+        <button id="btn-level-1" class="btn btn-tab active" data-level="0">
+          Level 1: Gravity Lab
+        </button>
+        <button id="btn-level-2" class="btn btn-tab" data-level="1">
+          Level 2: Ramp &amp; Motion
+        </button>
+      </nav>
+
+      <div class="controls">
+        <button id="btn-pause" class="btn" title="Pause or Resume (Space)">Pause</button>
+        <button id="btn-reset" class="btn" title="Reset Level (R)">Reset</button>
+        <button id="btn-grid" class="btn btn-icon active" title="Toggle Coordinate Grid (G)">Grid</button>
+      </div>
+    </header>
+
+    <!-- Main Responsive Canvas Container -->
+    <main class="canvas-stage" id="canvas-stage">
+      <canvas id="game-canvas" width="960" height="540" aria-label="Physics Playground Game Canvas"></canvas>
+
+      <!-- Subtle Status Badge Overlay -->
+      <div class="overlay-badge" id="status-badge">
+        <span id="fps-counter">60 FPS</span>
+        <span class="divider">•</span>
+        <span id="state-label">Running</span>
+      </div>
+
+      <!-- Pause Overlay -->
+      <div class="pause-overlay hidden" id="pause-overlay">
+        <div class="pause-card">
+          <h2>Paused</h2>
+          <p>Press <kbd>Space</kbd> or click Resume to continue exploring.</p>
+          <button id="btn-resume" class="btn btn-primary">Resume</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Footer Info Strip -->
+    <footer class="info-bar">
+      <div class="level-info">
+        <strong id="level-title">Level 1: Gravity &amp; Bounce Lab</strong>
+        <span id="level-description">Click anywhere inside the canvas to drop a ball and observe gravity.</span>
+      </div>
+      <div class="hints">
+        <span><kbd>Click</kbd> Interact</span>
+        <span><kbd>Space</kbd> Pause</span>
+        <span><kbd>R</kbd> Reset</span>
+        <span><kbd>G</kbd> Grid</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Scripts (ordered for file:// compatibility without CORS errors) -->
+  <script src="js/engine/input.js"></script>
+  <script src="js/engine/renderer.js"></script>
+  <script src="js/levels/levelBase.js"></script>
+  <script src="js/levels/level1.js"></script>
+  <script src="js/levels/level2.js"></script>
+  <script src="js/engine/game.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

@@ -622,6 +622,28 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         this.draggingBall ? "#b45309" : "#0369a1",
         "700 12px ui-monospace, SFMono-Regular, Menlo, monospace"
       );
+
+      // Level complete celebration card
+      if (this.hits === this.targets.length) {
+        const cw = 340;
+        const ch = 84;
+        const cx = (this.worldWidth - cw) / 2;
+        const cy = 96;
+        ctx.save();
+        ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+        ctx.strokeStyle = "#16a34a";
+        ctx.lineWidth = 3;
+        ctx.fillRect(cx, cy, cw, ch);
+        ctx.strokeRect(cx, cy, cw, ch);
+        ctx.fillStyle = "#15803d";
+        ctx.font = "800 19px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("★ Level 1 Complete!", this.worldWidth / 2, cy + 36);
+        ctx.fillStyle = "#334155";
+        ctx.font = "600 13px system-ui, sans-serif";
+        ctx.fillText("All objects matched! Click '2 Ramp & Motion' to continue.", this.worldWidth / 2, cy + 62);
+        ctx.restore();
+      }
     }
   }
 

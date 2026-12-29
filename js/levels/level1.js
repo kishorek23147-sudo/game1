@@ -44,10 +44,41 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       this.spawnIndex = 0;
 
       this.targets = [
-        { x: 110, y: this.groundY - 28, width: 140, height: 28, label: "TARGET A", hitTimer: 0 },
-        { x: 410, y: this.groundY - 28, width: 140, height: 28, label: "TARGET B", hitTimer: 0 },
-        { x: 710, y: this.groundY - 28, width: 140, height: 28, label: "TARGET C", hitTimer: 0 },
+        {
+          x: 100,
+          y: this.groundY - 46,
+          width: 150,
+          height: 46,
+          label: "BALL ZONE",
+          expectedKind: "ball",
+          matched: false,
+          wrongWarning: false,
+          pulse: 0,
+        },
+        {
+          x: 405,
+          y: this.groundY - 46,
+          width: 150,
+          height: 46,
+          label: "BOX ZONE",
+          expectedKind: "box",
+          matched: false,
+          wrongWarning: false,
+          pulse: 0,
+        },
+        {
+          x: 710,
+          y: this.groundY - 46,
+          width: 150,
+          height: 46,
+          label: "WEIGHT ZONE",
+          expectedKind: "weight",
+          matched: false,
+          wrongWarning: false,
+          pulse: 0,
+        },
       ];
+      this.particles = [];
 
       this.balls = [
         // Player-controlled light bouncy ball
@@ -193,6 +224,23 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       });
     }
 
+    _spawnSuccessBurst(x, y) {
+      const colors = ["#22c55e", "#eab308", "#0ea5e9", "#ec4899", "#a855f7"];
+      for (let i = 0; i < 16; i++) {
+        const angle = -Math.PI * Math.random();
+        const speed = 90 + Math.random() * 190;
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 60,
+          size: 4 + Math.random() * 4,
+          color: colors[i % colors.length],
+          life: 0.55 + Math.random() * 0.45,
+        });
+      }
+    }
+
     _findBallAt(pos) {
       for (let i = this.balls.length - 1; i >= 0; i--) {
         const b = this.balls[i];
@@ -296,11 +344,49 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         }
       }
 
-      for (let i = 0; i < this.targets.length; i++) {
-        if (this.targets[i].hitTimer > 0) {
-          this.targets[i].hitTimer = Math.max(0, this.targets[i].hitTimer - dt);
+      // Update celebration particles
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const pt = this.particles[i];
+        pt.vy += 260 * dt;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) this.particles.splice(i, 1);
+      }
+
+      // Validate object placement inside target zones
+      let matchedCount = 0;
+      for (let t = 0; t < this.targets.length; t++) {
+        const target = this.targets[t];
+        const wasMatched = target.matched;
+        target.matched = false;
+        target.wrongWarning = false;
+
+        for (let i = 0; i < this.balls.length; i++) {
+          const b = this.balls[i];
+          if (b === this.draggingBall) continue;
+          const insideX = b.x >= target.x && b.x <= target.x + target.width;
+          const insideY = b.y + b.halfH >= target.y && b.y - b.halfH <= target.y + target.height + 6;
+          if (insideX && insideY) {
+            if (b.kind === target.expectedKind) {
+              target.matched = true;
+            } else {
+              target.wrongWarning = true;
+            }
+          }
+        }
+
+        if (target.matched) {
+          matchedCount += 1;
+          target.pulse += dt * 4;
+          if (!wasMatched) {
+            this._spawnSuccessBurst(target.x + target.width / 2, target.y + 8);
+          }
+        } else {
+          target.pulse = 0;
         }
       }
+      this.hits = matchedCount;
 
       this.physics.step(
         this.balls,
@@ -313,15 +399,6 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         },
         {
           skipBody: this.draggingBall,
-          onGroundHit: (b) => {
-            for (let t = 0; t < this.targets.length; t++) {
-              const target = this.targets[t];
-              if (b.x >= target.x && b.x <= target.x + target.width) {
-                if (target.hitTimer <= 0) this.hits += 1;
-                target.hitTimer = 0.85;
-              }
-            }
-          },
         }
       );
     }
@@ -352,7 +429,26 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
 
       for (let i = 0; i < this.targets.length; i++) {
         const t = this.targets[i];
-        renderer.drawTargetArea(t.x, t.y, t.width, t.height, t.label, t.hitTimer > 0);
+        ctx.save();
+        const glow = t.matched ? 0.3 + Math.sin(t.pulse) * 0.1 : 0.16;
+        ctx.fillStyle = t.matched
+          ? `rgba(34, 197, 94, ${glow})`
+          : t.wrongWarning
+          ? "rgba(249, 115, 22, 0.2)"
+          : "rgba(34, 197, 94, 0.14)";
+        ctx.strokeStyle = t.matched ? "#15803d" : t.wrongWarning ? "#ea580c" : "#16a34a";
+        ctx.lineWidth = t.matched ? 3 : 2;
+        if (!t.matched) ctx.setLineDash([6, 4]);
+        ctx.fillRect(t.x, t.y, t.width, t.height);
+        ctx.strokeRect(t.x, t.y, t.width, t.height);
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = t.matched ? "#14532d" : t.wrongWarning ? "#9a3412" : "#15803d";
+        ctx.font = "700 11px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        const labelText = t.matched ? `✓ ${t.label}` : t.wrongWarning ? `WRONG OBJECT` : t.label;
+        ctx.fillText(labelText, t.x + t.width / 2, t.y + 15);
+        ctx.restore();
       }
 
       ctx.save();
@@ -486,6 +582,20 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       }
       ctx.restore();
 
+      // Celebration particles on successful target match
+      if (this.particles.length > 0) {
+        ctx.save();
+        for (let i = 0; i < this.particles.length; i++) {
+          const pt = this.particles[i];
+          ctx.globalAlpha = Math.max(0, Math.min(1, pt.life));
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
       const sel = this.selectedBall;
       const momentum = sel ? Math.round(this.physics.getMomentum(sel).magnitude) : 0;
       const speed = sel ? Math.round(Math.hypot(sel.vx, sel.vy)) : 0;
@@ -497,10 +607,12 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         : "Click an object to select";
 
       renderer.drawLabel(
-        `LEVEL 1  •  Objects: ${this.balls.length}  |  Target Hits: ${this.hits}`,
+        `LEVEL 1  •  Targets Matched: ${this.hits} / ${this.targets.length}${
+          this.hits === this.targets.length ? "  ★ LEVEL COMPLETE!" : ""
+        }`,
         38,
         34,
-        "#0f172a",
+        this.hits === this.targets.length ? "#15803d" : "#0f172a",
         "700 13px system-ui, sans-serif"
       );
       renderer.drawLabel(

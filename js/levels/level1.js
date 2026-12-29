@@ -16,6 +16,10 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       this.wallWidth = 22;
       this.groundY = worldHeight - 58;
       this.objectZone = { x: 180, y: 78, width: 600, height: 140 };
+      this.platforms = [
+        { x: 150, y: worldHeight - 190, width: 200, height: 18, friction: 0.88, restitution: 0.4 },
+        { x: 610, y: worldHeight - 235, width: 200, height: 18, friction: 0.88, restitution: 0.4 },
+      ];
       this.targets = [];
       this.balls = [];
       this.hits = 0;
@@ -289,6 +293,7 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
           minX: this.wallWidth,
           maxX: this.worldWidth - this.wallWidth,
           groundY: this.groundY,
+          platforms: this.platforms,
         },
         {
           skipBody: this.draggingBall,
@@ -307,6 +312,20 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
 
     render(ctx, renderer) {
       renderer.drawArena(this.groundY, this.wallWidth);
+
+      // Draw elevated static platforms
+      ctx.save();
+      for (let i = 0; i < this.platforms.length; i++) {
+        const p = this.platforms[i];
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(p.x, p.y, p.width, p.height);
+        ctx.fillStyle = "#38bdf8";
+        ctx.fillRect(p.x, p.y, p.width, 5);
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(p.x, p.y, p.width, p.height);
+      }
+      ctx.restore();
       renderer.drawObjectZone(
         this.objectZone.x,
         this.objectZone.y,

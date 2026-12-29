@@ -2,20 +2,18 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
 
 (function (ns) {
   /**
-   * Reusable 2D Physics Engine handling gravity, forces, acceleration,
-   * velocity, friction, mass, momentum, and impulse-based collision response.
+   * 2D Physics Engine supporting circle and rectangle (AABB) bodies,
+   * static platforms, walls, ground, gravity, friction, mass, momentum,
+   * and impulse-based collision response with tangential sliding friction.
    */
   class PhysicsEngine {
     constructor(options = {}) {
-      this.gravity = options.gravity !== undefined ? options.gravity : 980; // px/s²
-      this.airDrag = options.airDrag !== undefined ? options.airDrag : 0.998; // subtle air resistance
+      this.gravity = options.gravity !== undefined ? options.gravity : 980;
+      this.airDrag = options.airDrag !== undefined ? options.airDrag : 0.999;
       this.groundFriction = options.groundFriction !== undefined ? options.groundFriction : 0.92;
-      this.wallRestitution = options.wallRestitution !== undefined ? options.wallRestitution : 0.82;
+      this.wallRestitution = options.wallRestitution !== undefined ? options.wallRestitution : 0.8;
     }
 
-    /**
-     * Ensures a body has valid shape dimensions, mass, inverse mass, and force accumulators.
-     */
     initBody(body) {
       body.shape = body.shape || "circle";
       if (body.shape === "rect") {
@@ -23,7 +21,6 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         body.height = body.height || 44;
         body.halfW = body.width / 2;
         body.halfH = body.height / 2;
-        body.radius = Math.hypot(body.halfW, body.halfH) * 0.78; // effective collision radius
         if (body.mass === undefined) {
           body.mass = Math.max(0.8, (body.width * body.height) / 500);
         }
@@ -32,7 +29,6 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         body.halfW = body.radius;
         body.halfH = body.radius;
         if (body.mass === undefined) {
-          // Mass proportional to area (pi * r^2) scaled down
           body.mass = Math.max(0.5, (body.radius * body.radius) / 250);
         }
       }
@@ -43,49 +39,27 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       body.ay = body.ay || 0;
       body.vx = body.vx || 0;
       body.vy = body.vy || 0;
-      body.restitution = body.restitution !== undefined ? body.restitution : 0.8;
+      body.restitution = body.restitution !== undefined ? body.restitution : 0.75;
       body.friction = body.friction !== undefined ? body.friction : this.groundFriction;
       return body;
     }
 
-    /**
-     * Applies a force vector (F = m * a) to a body for the current frame.
-     */
     applyForce(body, fx, fy) {
       if (body.isStatic) return;
       body.fx += fx;
       body.fy += fy;
     }
 
-    /**
-     * Returns the linear momentum vector (p = m * v) and magnitude for a body.
-     */
     getMomentum(body) {
       const px = body.mass * body.vx;
       const py = body.mass * body.vy;
       return { px, py, magnitude: Math.hypot(px, py) };
     }
 
-    /**
-     * Returns total system momentum across all bodies.
-     */
-    getTotalMomentum(bodies) {
-      let px = 0;
-      let py = 0;
-      for (let i = 0; i < bodies.length; i++) {
-        px += bodies[i].mass * bodies[i].vx;
-        py += bodies[i].mass * bodies[i].vy;
-      }
-      return { px, py, magnitude: Math.hypot(px, py) };
-    }
-
-    /**
-     * Advances all non-skipped bodies by dt seconds using semi-implicit Euler integration,
-     * resolves boundary collisions, and resolves circle-to-circle collisions.
-     */
     step(bodies, dt, bounds, options = {}) {
       const skipBody = options.skipBody || null;
       const onGroundHit = options.onGroundHit || null;
+      const platforms = bounds.platforms || [];
 
       // 1. Integrate forces -> acceleration -> velocity -> position
       for (let i = 0; i < bodies.length; i++) {
@@ -98,123 +72,218 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
           continue;
         }
 
-        // a = F / m + g
         b.ax = b.fx * b.invMass;
         b.ay = this.gravity + b.fy * b.invMass;
 
-        // Semi-implicit Euler
         b.vx += b.ax * dt;
         b.vy += b.ay * dt;
 
-        // Gentle air drag
         b.vx *= this.airDrag;
         b.vy *= this.airDrag;
 
-        // Update position
         b.x += b.vx * dt;
         b.y += b.vy * dt;
 
-        // Clear force accumulators
         b.fx = 0;
         b.fy = 0;
-
-        // 2. Boundary collisions (ground & side walls)
-        this._resolveBounds(b, bounds, onGroundHit);
       }
 
-      // 3. Pairwise circle-to-circle collision response
-      for (let i = 0; i < bodies.length; i++) {
-        for (let j = i + 1; j < bodies.length; j++) {
-          const a = bodies[i];
-          const b = bodies[j];
-          if (a === skipBody || b === skipBody) continue;
-          this._resolveCircleCollision(a, b);
+      // 2. Iterative solver for accurate stacking, sliding, and platform/wall/ground response
+      const iterations = 3;
+      for (let iter = 0; iter < iterations; iter++) {
+        for (let i = 0; i < bodies.length; i++) {
+          const b = bodies[i];
+          if (b.isStatic || b === skipBody) continue;
+
+          // Static platforms
+          for (let p = 0; p < platforms.length; p++) {
+            this._resolveAgainstStaticRect(b, platforms[p]);
+          }
+
+          // Arena walls & ground
+          this._resolveBounds(b, bounds, iter === 0 ? onGroundHit : null);
+        }
+
+        // Dynamic object-to-object collisions
+        for (let i = 0; i < bodies.length; i++) {
+          for (let j = i + 1; j < bodies.length; j++) {
+            const a = bodies[i];
+            const b = bodies[j];
+            if (a === skipBody || b === skipBody) continue;
+            this._resolveBodyPair(a, b);
+          }
         }
       }
     }
 
     _resolveBounds(b, bounds, onGroundHit) {
-      const hw = b.halfW || b.radius;
-      const hh = b.halfH || b.radius;
+      const hw = b.halfW;
+      const hh = b.halfH;
 
       // Ground
       if (b.y + hh > bounds.groundY) {
         b.y = bounds.groundY - hh;
         if (b.vy > 0) {
           b.vy = -b.vy * b.restitution;
-          if (Math.abs(b.vy) < 18) b.vy = 0;
+          if (Math.abs(b.vy) < 22) b.vy = 0;
         }
-        // Apply ground friction to horizontal velocity
+        // Surface friction & clean stopping
         b.vx *= b.friction;
-        if (Math.abs(b.vx) < 2) b.vx = 0;
+        if (Math.abs(b.vx) < 4) b.vx = 0;
 
         if (onGroundHit) onGroundHit(b);
       }
 
-      // Left / right walls
+      // Side walls
       if (b.x - hw < bounds.minX) {
         b.x = bounds.minX + hw;
-        b.vx = Math.abs(b.vx) * this.wallRestitution;
+        if (b.vx < 0) b.vx = Math.abs(b.vx) * this.wallRestitution;
       } else if (b.x + hw > bounds.maxX) {
         b.x = bounds.maxX - hw;
-        b.vx = -Math.abs(b.vx) * this.wallRestitution;
+        if (b.vx > 0) b.vx = -Math.abs(b.vx) * this.wallRestitution;
       }
 
-      // Ceiling (optional)
+      // Ceiling
       if (bounds.minY !== undefined && b.y - hh < bounds.minY) {
         b.y = bounds.minY + hh;
-        b.vy = Math.abs(b.vy) * this.wallRestitution;
+        if (b.vy < 0) b.vy = Math.abs(b.vy) * this.wallRestitution;
       }
     }
 
-    /**
-     * Impulse-based elastic/inelastic collision response conserving momentum.
-     */
-    _resolveCircleCollision(a, b) {
+    _resolveAgainstStaticRect(body, rect) {
+      const staticProxy = {
+        shape: "rect",
+        x: rect.x + rect.width / 2,
+        y: rect.y + rect.height / 2,
+        width: rect.width,
+        height: rect.height,
+        halfW: rect.width / 2,
+        halfH: rect.height / 2,
+        vx: 0,
+        vy: 0,
+        invMass: 0,
+        restitution: rect.restitution !== undefined ? rect.restitution : 0.4,
+        friction: rect.friction !== undefined ? rect.friction : 0.88,
+      };
+      this._resolveBodyPair(body, staticProxy);
+    }
+
+    _resolveBodyPair(a, b) {
+      let manifold = null;
+      if (a.shape === "circle" && b.shape === "circle") {
+        manifold = this._detectCircleCircle(a, b);
+      } else if (a.shape === "rect" && b.shape === "rect") {
+        manifold = this._detectRectRect(a, b);
+      } else if (a.shape === "circle" && b.shape === "rect") {
+        manifold = this._detectCircleRect(a, b);
+      } else {
+        const m = this._detectCircleRect(b, a);
+        if (m) {
+          manifold = { nx: -m.nx, ny: -m.ny, overlap: m.overlap };
+        }
+      }
+
+      if (!manifold) return;
+      this._applyImpulse(a, b, manifold);
+    }
+
+    _detectCircleCircle(a, b) {
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const dist = Math.hypot(dx, dy);
       const minDist = a.radius + b.radius;
+      if (dist === 0 || dist >= minDist) return null;
+      return { nx: dx / dist, ny: dy / dist, overlap: minDist - dist };
+    }
 
-      if (dist === 0 || dist >= minDist) return;
+    _detectRectRect(a, b) {
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const px = a.halfW + b.halfW - Math.abs(dx);
+      if (px <= 0) return null;
+      const py = a.halfH + b.halfH - Math.abs(dy);
+      if (py <= 0) return null;
 
-      const nx = dx / dist;
-      const ny = dy / dist;
+      if (px < py) {
+        return { nx: dx < 0 ? -1 : 1, ny: 0, overlap: px };
+      }
+      return { nx: 0, ny: dy < 0 ? -1 : 1, overlap: py };
+    }
 
-      // Positional correction (prevent sinking/overlapping)
+    _detectCircleRect(circle, rect) {
+      const closestX = Math.max(rect.x - rect.halfW, Math.min(circle.x, rect.x + rect.halfW));
+      const closestY = Math.max(rect.y - rect.halfH, Math.min(circle.y, rect.y + rect.halfH));
+      const dx = closestX - circle.x;
+      const dy = closestY - circle.y;
+      const distSq = dx * dx + dy * dy;
+
+      if (distSq >= circle.radius * circle.radius) return null;
+
+      const dist = Math.sqrt(distSq);
+      if (dist > 0.0001) {
+        return { nx: dx / dist, ny: dy / dist, overlap: circle.radius - dist };
+      }
+
+      // Circle center is inside the rect — push out along shallowest axis
+      const overlapX = rect.halfW - Math.abs(circle.x - rect.x);
+      const overlapY = rect.halfH - Math.abs(circle.y - rect.y);
+      if (overlapX < overlapY) {
+        return { nx: circle.x < rect.x ? 1 : -1, ny: 0, overlap: overlapX + circle.radius };
+      }
+      return { nx: 0, ny: circle.y < rect.y ? 1 : -1, overlap: overlapY + circle.radius };
+    }
+
+    _applyImpulse(a, b, manifold) {
       const invMassSum = a.invMass + b.invMass;
       if (invMassSum === 0) return;
 
-      const overlap = minDist - dist;
-      const percent = 0.8;
-      const corrX = (overlap / invMassSum) * percent * nx;
-      const corrY = (overlap / invMassSum) * percent * ny;
+      const { nx, ny, overlap } = manifold;
 
-      a.x -= corrX * a.invMass;
-      a.y -= corrY * a.invMass;
-      b.x += corrX * b.invMass;
-      b.y += corrY * b.invMass;
+      // Positional correction to prevent sinking
+      const percent = 0.85;
+      const slop = 0.4;
+      const corrMag = (Math.max(overlap - slop, 0) / invMassSum) * percent;
+      a.x -= corrMag * nx * a.invMass;
+      a.y -= corrMag * ny * a.invMass;
+      b.x += corrMag * nx * b.invMass;
+      b.y += corrMag * ny * b.invMass;
 
-      // Relative velocity along collision normal
+      // Relative velocity
       const rvx = b.vx - a.vx;
       const rvy = b.vy - a.vy;
       const velAlongNormal = rvx * nx + rvy * ny;
-
-      // Do not resolve if objects are separating
       if (velAlongNormal > 0) return;
 
-      // Impulse scalar j = -(1 + e) * v_rel · n / (1/mA + 1/mB)
+      // Normal impulse (bouncing)
       const e = Math.min(a.restitution, b.restitution);
       const j = (-(1 + e) * velAlongNormal) / invMassSum;
+      const impX = j * nx;
+      const impY = j * ny;
 
-      const impulseX = j * nx;
-      const impulseY = j * ny;
+      a.vx -= impX * a.invMass;
+      a.vy -= impY * a.invMass;
+      b.vx += impX * b.invMass;
+      b.vy += impY * b.invMass;
 
-      a.vx -= impulseX * a.invMass;
-      a.y = a.y;
-      a.vy -= impulseY * a.invMass;
-      b.vx += impulseX * b.invMass;
-      b.vy += impulseY * b.invMass;
+      // Tangential friction impulse (sliding & stopping)
+      const tx = -ny;
+      const ty = nx;
+      const velAlongTangent = rvx * tx + rvy * ty;
+      const mu = 1 - Math.min(a.friction, b.friction);
+      let jt = (-velAlongTangent / invMassSum) * Math.max(0.15, mu * 4);
+      const maxJt = j * 0.65;
+      jt = Math.max(-maxJt, Math.min(maxJt, jt));
+
+      a.vx -= jt * tx * a.invMass;
+      a.vy -= jt * ty * a.invMass;
+      b.vx += jt * tx * b.invMass;
+      b.vy += jt * ty * b.invMass;
+
+      // Clean rest clamp when resting vertically on a flat surface
+      if (Math.abs(ny) > 0.7) {
+        if (a.invMass > 0 && Math.abs(a.vy) < 18) a.vy = 0;
+        if (b.invMass > 0 && Math.abs(b.vy) < 18) b.vy = 0;
+      }
     }
   }
 

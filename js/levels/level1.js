@@ -12,7 +12,7 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       super(worldWidth, worldHeight);
       this.title = "Level 1: Gravity & Bounce Lab";
       this.description = "Drag any ball to move & throw it, or click the Object Zone to spawn a new ball.";
-      this.gravity = 980;
+      this.physics = new ns.PhysicsEngine({ gravity: 980, groundFriction: 0.94 });
       this.wallWidth = 22;
       this.groundY = worldHeight - 58;
       this.objectZone = { x: 180, y: 78, width: 600, height: 140 };
@@ -43,7 +43,7 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       ];
 
       this.balls = [
-        {
+        this.physics.initBody({
           id: "PLAYER",
           isPlayer: true,
           x: 280,
@@ -51,31 +51,31 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
           vx: 0,
           vy: 0,
           radius: 26,
-          restitution: 0.8,
+          restitution: 0.82,
           color: "#0ea5e9",
-        },
-        {
+        }),
+        this.physics.initBody({
           id: "B1",
           isPlayer: false,
           x: 520,
           y: 115,
-          vx: -30,
+          vx: -60,
           vy: 0,
           radius: 20,
           restitution: 0.86,
           color: "#8b5cf6",
-        },
-        {
+        }),
+        this.physics.initBody({
           id: "B2",
           isPlayer: false,
           x: 690,
           y: 140,
-          vx: -50,
+          vx: -90,
           vy: 0,
           radius: 18,
           restitution: 0.82,
           color: "#f97316",
-        },
+        }),
       ];
       // Default-select the player-controlled object
       this.selectedBall = this.balls[0];
@@ -112,7 +112,7 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       if (pos.y > this.groundY - 24) return;
       const clampedX = Math.max(this.wallWidth + 24, Math.min(this.worldWidth - this.wallWidth - 24, pos.x));
       const palette = ["#f97316", "#8b5cf6", "#ec4899", "#eab308", "#14b8a6"];
-      const newBall = {
+      const newBall = this.physics.initBody({
         id: `B${this.balls.length}`,
         isPlayer: false,
         x: clampedX,
@@ -122,7 +122,7 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         radius: 16 + Math.random() * 7,
         restitution: 0.74 + Math.random() * 0.16,
         color: palette[this.balls.length % palette.length],
-      };
+      });
       this.balls.push(newBall);
       this.selectedBall = newBall;
 
@@ -179,43 +179,27 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         }
       }
 
-      const minX = this.wallWidth;
-      const maxX = this.worldWidth - this.wallWidth;
-
-      for (let i = 0; i < this.balls.length; i++) {
-        const b = this.balls[i];
-        // Skip gravity integration while the player is actively dragging this object
-        if (b === this.draggingBall) continue;
-
-        b.vy += this.gravity * dt;
-        b.x += b.vx * dt;
-        b.y += b.vy * dt;
-
-        // Ground bounce
-        if (b.y + b.radius > this.groundY) {
-          b.y = this.groundY - b.radius;
-          b.vy = -b.vy * b.restitution;
-          b.vx *= 0.985;
-          if (Math.abs(b.vy) < 18) b.vy = 0;
-
-          for (let t = 0; t < this.targets.length; t++) {
-            const target = this.targets[t];
-            if (b.x >= target.x && b.x <= target.x + target.width) {
-              if (target.hitTimer <= 0) this.hits += 1;
-              target.hitTimer = 0.85;
+      this.physics.step(
+        this.balls,
+        dt,
+        {
+          minX: this.wallWidth,
+          maxX: this.worldWidth - this.wallWidth,
+          groundY: this.groundY,
+        },
+        {
+          skipBody: this.draggingBall,
+          onGroundHit: (b) => {
+            for (let t = 0; t < this.targets.length; t++) {
+              const target = this.targets[t];
+              if (b.x >= target.x && b.x <= target.x + target.width) {
+                if (target.hitTimer <= 0) this.hits += 1;
+                target.hitTimer = 0.85;
+              }
             }
-          }
+          },
         }
-
-        // Side walls
-        if (b.x - b.radius < minX) {
-          b.x = minX + b.radius;
-          b.vx = Math.abs(b.vx) * 0.85;
-        } else if (b.x + b.radius > maxX) {
-          b.x = maxX - b.radius;
-          b.vx = -Math.abs(b.vx) * 0.85;
-        }
-      }
+      );
     }
 
     render(ctx, renderer) {
@@ -304,10 +288,11 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       ctx.restore();
 
       const sel = this.selectedBall;
+      const momentum = sel ? Math.round(this.physics.getMomentum(sel).magnitude) : 0;
       const statusText = this.draggingBall
-        ? `DRAGGING ${sel.id}  (${Math.round(sel.x)}, ${Math.round(this.groundY - sel.y)})`
+        ? `DRAGGING ${sel.id}  |  m=${sel.mass.toFixed(1)} kg`
         : sel
-        ? `SELECTED: ${sel.id}  (${Math.round(sel.x)}, ${Math.round(this.groundY - sel.y)})`
+        ? `SELECTED: ${sel.id}  |  m=${sel.mass.toFixed(1)} kg  |  |p|=${momentum}`
         : "Click a ball to select";
 
       renderer.drawLabel(

@@ -3,15 +3,15 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
 (function (ns) {
   /**
    * Level 1: Gravity & Bounce Lab
-   * Features a player-controlled physics object, mouse selection,
-   * drag-and-drop positioning, throw velocity on release, and clear
-   * visual feedback when an object is hovered, selected, or dragged.
+   * Features multiple movable physics objects — bouncy balls, wooden boxes,
+   * heavy stone blocks, and high-mass weighted objects — each with distinct
+   * size, mass, weight, restitution, and friction.
    */
   class Level1 extends ns.LevelBase {
     constructor(worldWidth, worldHeight) {
       super(worldWidth, worldHeight);
       this.title = "Level 1: Gravity & Bounce Lab";
-      this.description = "Drag any ball to move & throw it, or click the Object Zone to spawn a new ball.";
+      this.description = "Drag balls, boxes, blocks & weights to test mass, friction, and collisions. Click empty space to spawn.";
       this.physics = new ns.PhysicsEngine({ gravity: 980, groundFriction: 0.94 });
       this.wallWidth = 22;
       this.groundY = worldHeight - 58;
@@ -27,6 +27,7 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       this.dragOffset = { x: 0, y: 0 };
       this.lastDragPos = { x: 0, y: 0 };
       this.dragVelocity = { x: 0, y: 0 };
+      this.spawnIndex = 0;
     }
 
     init() {
@@ -35,6 +36,7 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       this.selectedBall = null;
       this.draggingBall = null;
       this.hoveredBall = null;
+      this.spawnIndex = 0;
 
       this.targets = [
         { x: 110, y: this.groundY - 28, width: 140, height: 28, label: "TARGET A", hitTimer: 0 },
@@ -43,50 +45,162 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       ];
 
       this.balls = [
+        // Player-controlled light bouncy ball
         this.physics.initBody({
           id: "PLAYER",
+          kind: "ball",
+          shape: "circle",
           isPlayer: true,
-          x: 280,
+          x: 240,
           y: 160,
           vx: 0,
           vy: 0,
-          radius: 26,
-          restitution: 0.82,
+          radius: 24,
+          mass: 1.5,
+          restitution: 0.88,
+          friction: 0.985,
           color: "#0ea5e9",
         }),
+        // Light super-bouncy ball
         this.physics.initBody({
-          id: "B1",
+          id: "BALL",
+          kind: "ball",
+          shape: "circle",
           isPlayer: false,
-          x: 520,
-          y: 115,
-          vx: -60,
+          x: 370,
+          y: 110,
+          vx: 40,
           vy: 0,
-          radius: 20,
-          restitution: 0.86,
-          color: "#8b5cf6",
+          radius: 17,
+          mass: 0.8,
+          restitution: 0.94,
+          friction: 0.99,
+          color: "#ec4899",
         }),
+        // Wooden box (medium mass, moderate bounce & friction)
         this.physics.initBody({
-          id: "B2",
+          id: "BOX",
+          kind: "box",
+          shape: "rect",
           isPlayer: false,
-          x: 690,
+          x: 500,
           y: 140,
-          vx: -90,
+          vx: 0,
           vy: 0,
-          radius: 18,
-          restitution: 0.82,
-          color: "#f97316",
+          width: 46,
+          height: 46,
+          mass: 4.0,
+          restitution: 0.42,
+          friction: 0.84,
+          color: "#d97706",
+        }),
+        // Stone block (wider rectangle, heavier, low bounce, high friction)
+        this.physics.initBody({
+          id: "BLOCK",
+          kind: "block",
+          shape: "rect",
+          isPlayer: false,
+          x: 645,
+          y: 150,
+          vx: 0,
+          vy: 0,
+          width: 68,
+          height: 36,
+          mass: 7.5,
+          restitution: 0.2,
+          friction: 0.75,
+          color: "#64748b",
+        }),
+        // Heavy iron weight (very high mass, minimal bounce, strong inertia)
+        this.physics.initBody({
+          id: "WEIGHT",
+          kind: "weight",
+          shape: "circle",
+          isPlayer: false,
+          x: 785,
+          y: 125,
+          vx: 0,
+          vy: 0,
+          radius: 26,
+          mass: 12.0,
+          restitution: 0.12,
+          friction: 0.7,
+          color: "#1e293b",
         }),
       ];
-      // Default-select the player-controlled object
       this.selectedBall = this.balls[0];
+    }
+
+    _createSpawnedObject(x, y) {
+      const templates = [
+        {
+          id: `BALL-${this.balls.length}`,
+          kind: "ball",
+          shape: "circle",
+          radius: 17,
+          mass: 0.9,
+          restitution: 0.92,
+          friction: 0.99,
+          color: "#ec4899",
+        },
+        {
+          id: `BOX-${this.balls.length}`,
+          kind: "box",
+          shape: "rect",
+          width: 44,
+          height: 44,
+          mass: 4.0,
+          restitution: 0.4,
+          friction: 0.84,
+          color: "#d97706",
+        },
+        {
+          id: `BLOCK-${this.balls.length}`,
+          kind: "block",
+          shape: "rect",
+          width: 66,
+          height: 34,
+          mass: 7.5,
+          restitution: 0.2,
+          friction: 0.75,
+          color: "#64748b",
+        },
+        {
+          id: `WT-${this.balls.length}`,
+          kind: "weight",
+          shape: "circle",
+          radius: 24,
+          mass: 12.0,
+          restitution: 0.12,
+          friction: 0.7,
+          color: "#1e293b",
+        },
+      ];
+      const tpl = templates[this.spawnIndex % templates.length];
+      this.spawnIndex += 1;
+      return this.physics.initBody({
+        ...tpl,
+        isPlayer: false,
+        x,
+        y,
+        vx: (Math.random() - 0.5) * 60,
+        vy: 0,
+      });
     }
 
     _findBallAt(pos) {
       for (let i = this.balls.length - 1; i >= 0; i--) {
         const b = this.balls[i];
-        const dist = Math.hypot(pos.x - b.x, pos.y - b.y);
-        if (dist <= b.radius + 6) {
-          return b;
+        if (b.shape === "rect") {
+          const hw = b.halfW + 6;
+          const hh = b.halfH + 6;
+          if (Math.abs(pos.x - b.x) <= hw && Math.abs(pos.y - b.y) <= hh) {
+            return b;
+          }
+        } else {
+          if (Math.hypot(pos.x - b.x, pos.y - b.y) <= b.radius + 6) {
+            return b;
+          }
         }
       }
       return null;
@@ -108,26 +222,13 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         return;
       }
 
-      // Clicking empty space inside the arena spawns a new ball
       if (pos.y > this.groundY - 24) return;
-      const clampedX = Math.max(this.wallWidth + 24, Math.min(this.worldWidth - this.wallWidth - 24, pos.x));
-      const palette = ["#f97316", "#8b5cf6", "#ec4899", "#eab308", "#14b8a6"];
-      const newBall = this.physics.initBody({
-        id: `B${this.balls.length}`,
-        isPlayer: false,
-        x: clampedX,
-        y: pos.y,
-        vx: (Math.random() - 0.5) * 90,
-        vy: 0,
-        radius: 16 + Math.random() * 7,
-        restitution: 0.74 + Math.random() * 0.16,
-        color: palette[this.balls.length % palette.length],
-      });
-      this.balls.push(newBall);
-      this.selectedBall = newBall;
+      const clampedX = Math.max(this.wallWidth + 36, Math.min(this.worldWidth - this.wallWidth - 36, pos.x));
+      const newObj = this._createSpawnedObject(clampedX, pos.y);
+      this.balls.push(newObj);
+      this.selectedBall = newObj;
 
-      if (this.balls.length > 18) {
-        // Keep the player ball when trimming old objects
+      if (this.balls.length > 16) {
         const removeIdx = this.balls.findIndex((b) => !b.isPlayer);
         if (removeIdx !== -1) this.balls.splice(removeIdx, 1);
       }
@@ -136,13 +237,14 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
     onPointerMove(pos) {
       if (this.draggingBall) {
         const b = this.draggingBall;
+        const hw = b.halfW || b.radius;
+        const hh = b.halfH || b.radius;
         const nextX = Math.max(
-          this.wallWidth + b.radius,
-          Math.min(this.worldWidth - this.wallWidth - b.radius, pos.x + this.dragOffset.x)
+          this.wallWidth + hw,
+          Math.min(this.worldWidth - this.wallWidth - hw, pos.x + this.dragOffset.x)
         );
-        const nextY = Math.max(b.radius + 4, Math.min(this.groundY - b.radius, pos.y + this.dragOffset.y));
+        const nextY = Math.max(hh + 4, Math.min(this.groundY - hh, pos.y + this.dragOffset.y));
 
-        // Smoothly track pointer velocity for natural throw on release
         const dvx = (nextX - this.lastDragPos.x) * 28;
         const dvy = (nextY - this.lastDragPos.y) * 28;
         this.dragVelocity.x = this.dragVelocity.x * 0.5 + dvx * 0.5;
@@ -161,10 +263,11 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
     onPointerUp() {
       if (!this.draggingBall) return;
       const b = this.draggingBall;
-      // Apply clamped throw velocity on release
-      const maxSpeed = 850;
-      b.vx = Math.max(-maxSpeed, Math.min(maxSpeed, this.dragVelocity.x));
-      b.vy = Math.max(-maxSpeed, Math.min(maxSpeed, this.dragVelocity.y));
+      // Heavier objects are harder to throw fast (scaled by mass)
+      const throwFactor = Math.min(1, 2.5 / Math.sqrt(b.mass));
+      const maxSpeed = 850 * throwFactor;
+      b.vx = Math.max(-maxSpeed, Math.min(maxSpeed, this.dragVelocity.x * throwFactor));
+      b.vy = Math.max(-maxSpeed, Math.min(maxSpeed, this.dragVelocity.y * throwFactor));
       this.draggingBall = null;
       this.dragVelocity.x = 0;
       this.dragVelocity.y = 0;
@@ -209,7 +312,7 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         this.objectZone.y,
         this.objectZone.width,
         this.objectZone.height,
-        "OBJECT ZONE  •  Drag any ball or click to spawn"
+        "OBJECT ZONE  •  Drag objects or click to spawn Ball / Box / Block / Weight"
       );
 
       for (let i = 0; i < this.targets.length; i++) {
@@ -217,7 +320,6 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         renderer.drawTargetArea(t.x, t.y, t.width, t.height, t.label, t.hitTimer > 0);
       }
 
-      // Draw balls with selection, hover, and drag feedback
       ctx.save();
       for (let i = 0; i < this.balls.length; i++) {
         const b = this.balls[i];
@@ -225,46 +327,71 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         const isDragging = b === this.draggingBall;
         const isHovered = b === this.hoveredBall && !isDragging;
 
-        // Soft shadow when dragging
-        if (isDragging) {
-          ctx.beginPath();
-          ctx.arc(b.x, b.y + 6, b.radius + 4, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(15, 23, 42, 0.18)";
-          ctx.fill();
-        }
-
-        // Hover / selection highlight ring
+        // Selection / hover outline
         if (isSelected || isHovered || isDragging) {
-          ctx.beginPath();
-          ctx.arc(b.x, b.y, b.radius + (isDragging ? 9 : 6), 0, Math.PI * 2);
           ctx.strokeStyle = isDragging ? "#f59e0b" : isSelected ? "#0284c7" : "rgba(2, 132, 199, 0.5)";
           ctx.lineWidth = isDragging ? 3 : 2;
           if (isSelected && !isDragging) ctx.setLineDash([5, 4]);
-          ctx.stroke();
+          if (b.shape === "rect") {
+            const pad = isDragging ? 7 : 5;
+            ctx.strokeRect(b.x - b.halfW - pad, b.y - b.halfH - pad, b.width + pad * 2, b.height + pad * 2);
+          } else {
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.radius + (isDragging ? 8 : 5), 0, Math.PI * 2);
+            ctx.stroke();
+          }
           ctx.setLineDash([]);
         }
 
-        // Ball body
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
-        ctx.fillStyle = b.color;
-        ctx.fill();
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = "#ffffff";
-        ctx.stroke();
+        // Draw object shape & material styling
+        if (b.shape === "rect") {
+          ctx.fillStyle = b.color;
+          ctx.strokeStyle = b.kind === "box" ? "#78350f" : "#334155";
+          ctx.lineWidth = 2.5;
+          ctx.fillRect(b.x - b.halfW, b.y - b.halfH, b.width, b.height);
+          ctx.strokeRect(b.x - b.halfW, b.y - b.halfH, b.width, b.height);
 
-        // Glossy specular dot
-        ctx.beginPath();
-        ctx.arc(b.x - b.radius * 0.3, b.y - b.radius * 0.3, b.radius * 0.24, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
-        ctx.fill();
+          // Cross brace for wooden box
+          if (b.kind === "box") {
+            ctx.strokeStyle = "rgba(120, 53, 15, 0.5)";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(b.x - b.halfW + 4, b.y - b.halfH + 4);
+            ctx.lineTo(b.x + b.halfW - 4, b.y + b.halfH - 4);
+            ctx.stroke();
+          }
 
-        // Player star badge
-        if (b.isPlayer) {
           ctx.fillStyle = "#ffffff";
           ctx.font = "700 10px system-ui, sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText("P", b.x, b.y + 4);
+          ctx.fillText(`${b.mass}kg`, b.x, b.y + 4);
+        } else {
+          // Handle ring on top of weighted object
+          if (b.kind === "weight") {
+            ctx.strokeStyle = "#475569";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(b.x, b.y - b.radius + 2, 8, Math.PI, 0);
+            ctx.stroke();
+          }
+
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+          ctx.fillStyle = b.color;
+          ctx.fill();
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = "#ffffff";
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(b.x - b.radius * 0.3, b.y - b.radius * 0.3, b.radius * 0.22, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+          ctx.fill();
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "700 10px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(b.isPlayer ? "P" : `${b.mass}kg`, b.x, b.y + 4);
         }
 
         // Drag velocity arrow indicator
@@ -278,7 +405,6 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
           ctx.strokeStyle = "#f59e0b";
           ctx.lineWidth = 3;
           ctx.stroke();
-
           ctx.beginPath();
           ctx.arc(ax, ay, 4, 0, Math.PI * 2);
           ctx.fillStyle = "#f59e0b";
@@ -290,13 +416,13 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       const sel = this.selectedBall;
       const momentum = sel ? Math.round(this.physics.getMomentum(sel).magnitude) : 0;
       const statusText = this.draggingBall
-        ? `DRAGGING ${sel.id}  |  m=${sel.mass.toFixed(1)} kg`
+        ? `DRAGGING ${sel.id}  |  m=${sel.mass.toFixed(1)}kg  |  e=${sel.restitution}`
         : sel
-        ? `SELECTED: ${sel.id}  |  m=${sel.mass.toFixed(1)} kg  |  |p|=${momentum}`
-        : "Click a ball to select";
+        ? `SELECTED: ${sel.id}  |  m=${sel.mass.toFixed(1)}kg  |  e=${sel.restitution}  |  |p|=${momentum}`
+        : "Click an object to select";
 
       renderer.drawLabel(
-        `LEVEL 1  •  Bodies: ${this.balls.length}  |  Target Hits: ${this.hits}`,
+        `LEVEL 1  •  Objects: ${this.balls.length}  |  Target Hits: ${this.hits}`,
         38,
         34,
         "#0f172a",

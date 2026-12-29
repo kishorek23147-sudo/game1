@@ -14,12 +14,27 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
     }
 
     /**
-     * Ensures a body has valid mass, inverse mass, and force accumulators.
+     * Ensures a body has valid shape dimensions, mass, inverse mass, and force accumulators.
      */
     initBody(body) {
-      if (body.mass === undefined) {
-        // Mass proportional to area (pi * r^2) scaled down
-        body.mass = Math.max(0.5, (body.radius * body.radius) / 250);
+      body.shape = body.shape || "circle";
+      if (body.shape === "rect") {
+        body.width = body.width || 44;
+        body.height = body.height || 44;
+        body.halfW = body.width / 2;
+        body.halfH = body.height / 2;
+        body.radius = Math.hypot(body.halfW, body.halfH) * 0.78; // effective collision radius
+        if (body.mass === undefined) {
+          body.mass = Math.max(0.8, (body.width * body.height) / 500);
+        }
+      } else {
+        body.radius = body.radius || 20;
+        body.halfW = body.radius;
+        body.halfH = body.radius;
+        if (body.mass === undefined) {
+          // Mass proportional to area (pi * r^2) scaled down
+          body.mass = Math.max(0.5, (body.radius * body.radius) / 250);
+        }
       }
       body.invMass = body.isStatic || body.mass <= 0 ? 0 : 1 / body.mass;
       body.fx = body.fx || 0;
@@ -119,9 +134,12 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
     }
 
     _resolveBounds(b, bounds, onGroundHit) {
+      const hw = b.halfW || b.radius;
+      const hh = b.halfH || b.radius;
+
       // Ground
-      if (b.y + b.radius > bounds.groundY) {
-        b.y = bounds.groundY - b.radius;
+      if (b.y + hh > bounds.groundY) {
+        b.y = bounds.groundY - hh;
         if (b.vy > 0) {
           b.vy = -b.vy * b.restitution;
           if (Math.abs(b.vy) < 18) b.vy = 0;
@@ -133,18 +151,18 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         if (onGroundHit) onGroundHit(b);
       }
 
-      // Left wall
-      if (b.x - b.radius < bounds.minX) {
-        b.x = bounds.minX + b.radius;
+      // Left / right walls
+      if (b.x - hw < bounds.minX) {
+        b.x = bounds.minX + hw;
         b.vx = Math.abs(b.vx) * this.wallRestitution;
-      } else if (b.x + b.radius > bounds.maxX) {
-        b.x = bounds.maxX - b.radius;
+      } else if (b.x + hw > bounds.maxX) {
+        b.x = bounds.maxX - hw;
         b.vx = -Math.abs(b.vx) * this.wallRestitution;
       }
 
       // Ceiling (optional)
-      if (bounds.minY !== undefined && b.y - b.radius < bounds.minY) {
-        b.y = bounds.minY + b.radius;
+      if (bounds.minY !== undefined && b.y - hh < bounds.minY) {
+        b.y = bounds.minY + hh;
         b.vy = Math.abs(b.vy) * this.wallRestitution;
       }
     }

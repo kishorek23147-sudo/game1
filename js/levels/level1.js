@@ -429,7 +429,24 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
           ctx.fillText(b.isPlayer ? "P" : `${b.mass}kg`, b.x, b.y + 4);
         }
 
-        // Controlled keyboard push force arrow
+        // Subtle velocity vector indicator (v) on the selected object
+        if (isSelected && !isDragging && Math.hypot(b.vx, b.vy) > 15) {
+          const vScale = 0.12;
+          const vx = b.x + Math.max(-75, Math.min(75, b.vx * vScale));
+          const vy = b.y + Math.max(-75, Math.min(75, b.vy * vScale));
+          ctx.beginPath();
+          ctx.moveTo(b.x, b.y);
+          ctx.lineTo(vx, vy);
+          ctx.strokeStyle = "rgba(2, 132, 199, 0.7)";
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(vx, vy, 3.5, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(2, 132, 199, 0.85)";
+          ctx.fill();
+        }
+
+        // Controlled keyboard push force arrow (F)
         if (
           isSelected &&
           !isDragging &&
@@ -471,10 +488,12 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
 
       const sel = this.selectedBall;
       const momentum = sel ? Math.round(this.physics.getMomentum(sel).magnitude) : 0;
+      const speed = sel ? Math.round(Math.hypot(sel.vx, sel.vy)) : 0;
+      const accel = sel ? Math.round(Math.hypot(sel.ax || 0, sel.ay || 0)) : 0;
       const statusText = this.draggingBall
         ? `DRAGGING ${sel.id}  |  m=${sel.mass.toFixed(1)}kg  |  e=${sel.restitution}`
         : sel
-        ? `SELECTED: ${sel.id}  |  m=${sel.mass.toFixed(1)}kg  |  e=${sel.restitution}  |  |p|=${momentum}`
+        ? `${sel.id}  |  m=${sel.mass.toFixed(1)}kg  |  a=${accel}  |  v=${speed}  |  p=${momentum}`
         : "Click an object to select";
 
       renderer.drawLabel(

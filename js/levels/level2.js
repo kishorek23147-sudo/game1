@@ -90,6 +90,10 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         },
       ];
 
+      // Controlled hazard zone (deflects objects fairly without instant loss)
+      this.hazardZone = { x: 250, y: this.groundY - 12, width: 100, height: 12 };
+      this.fallingHazard = { x: 690, y: 60, width: 32, height: 24, vy: 110, minY: 50, maxY: this.groundY - 40 };
+
       // Target zones tucked across the stage
       this.targets = [
         {
@@ -322,6 +326,31 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         { skipBody: this.draggingBody }
       );
 
+      // Update predictable falling hazard obstacle
+      const fh = this.fallingHazard;
+      fh.y += fh.vy * dt;
+      if (fh.y > fh.maxY) {
+        fh.y = fh.minY;
+      }
+
+      // Fair hazard collision: deflect object cleanly without instant game over
+      const hz = this.hazardZone;
+      for (let i = 0; i < this.bodies.length; i++) {
+        const b = this.bodies[i];
+        if (b === this.draggingBody) continue;
+        if (b.x >= hz.x && b.x <= hz.x + hz.width && b.y + b.halfH >= hz.y) {
+          b.vy = -380;
+          b.vx = b.x < hz.x + hz.width / 2 ? -120 : 120;
+        }
+        const hitFalling =
+          Math.abs(b.x - (fh.x + fh.width / 2)) < b.halfW + fh.width / 2 &&
+          Math.abs(b.y - (fh.y + fh.height / 2)) < b.halfH + fh.height / 2;
+        if (hitFalling) {
+          b.vy = Math.max(b.vy, 140);
+          b.vx += b.x < fh.x + fh.width / 2 ? -160 : 160;
+        }
+      }
+
       // Particles
       for (let i = this.particles.length - 1; i >= 0; i--) {
         const pt = this.particles[i];
@@ -443,6 +472,31 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       ctx.fillStyle = "#ffffff";
       ctx.fill();
       ctx.restore();
+      ctx.restore();
+
+      // Draw controlled hazard zone (fair bounce-out strip)
+      const hz = this.hazardZone;
+      ctx.save();
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(hz.x, hz.y, hz.width, hz.height);
+      ctx.strokeStyle = "#991b1b";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(hz.x, hz.y, hz.width, hz.height);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "700 8px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("HAZARD", hz.x + hz.width / 2, hz.y + 9);
+
+      // Draw predictable falling obstacle
+      const fh = this.fallingHazard;
+      ctx.fillStyle = "#dc2626";
+      ctx.strokeStyle = "#7f1d1d";
+      ctx.lineWidth = 2;
+      ctx.fillRect(fh.x, fh.y, fh.width, fh.height);
+      ctx.strokeRect(fh.x, fh.y, fh.width, fh.height);
+      ctx.fillStyle = "#fef2f2";
+      ctx.font = "700 10px system-ui, sans-serif";
+      ctx.fillText("▼", fh.x + fh.width / 2, fh.y + 16);
       ctx.restore();
 
       // Target zones

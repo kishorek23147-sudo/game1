@@ -609,7 +609,7 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         : "Click an object to select";
 
       renderer.drawLabel(
-        `LEVEL 1  •  Targets Matched: ${this.hits} / ${this.targets.length}${
+        `LEVEL 1  •  Challenges: ${this.hits} / ${this.targets.length}${
           this.hits === this.targets.length ? "  ★ LEVEL COMPLETE!" : ""
         }`,
         38,

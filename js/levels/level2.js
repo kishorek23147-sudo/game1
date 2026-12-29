@@ -54,6 +54,8 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         { x: 640, y: this.groundY - 190, width: 22, height: 140, friction: 0.85, restitution: 0.5, kind: "wall" },
         // Unstable slippery ice platform (very low friction)
         { x: 390, y: this.groundY - 150, width: 230, height: 18, friction: 0.995, restitution: 0.45, kind: "ice" },
+        // High-bounce trampoline / bumper surface
+        { x: 225, y: this.groundY - 18, width: 110, height: 18, friction: 0.9, restitution: 1.22, kind: "bouncer" },
       ];
 
       // Moving / shifting platforms
@@ -392,6 +394,16 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
           ctx.font = "700 10px system-ui, sans-serif";
           ctx.textAlign = "center";
           ctx.fillText("SLIPPERY ICE (LOW FRICTION)", p.x + p.width / 2, p.y + 12);
+        } else if (p.kind === "bouncer") {
+          ctx.fillStyle = "#a855f7";
+          ctx.strokeStyle = "#581c87";
+          ctx.lineWidth = 2;
+          ctx.fillRect(p.x, p.y, p.width, p.height);
+          ctx.strokeRect(p.x, p.y, p.width, p.height);
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "700 10px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("▲ BOUNCE PAD", p.x + p.width / 2, p.y + 12);
         } else {
           ctx.fillStyle = "#475569";
           ctx.strokeStyle = "#1e293b";

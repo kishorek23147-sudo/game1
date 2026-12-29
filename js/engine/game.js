@@ -119,7 +119,7 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         this._updateFps(rawDt);
 
         if (!this.isPaused && this.currentLevel) {
-          this.currentLevel.update(dt);
+          this.currentLevel.update(dt, this.input);
         }
 
         this._render();

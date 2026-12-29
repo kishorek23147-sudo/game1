@@ -31,6 +31,7 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       this.dragOffset = { x: 0, y: 0 };
       this.lastDragPos = { x: 0, y: 0 };
       this.dragVelocity = { x: 0, y: 0 };
+      this.appliedForce = { x: 0, y: 0 };
       this.spawnIndex = 0;
     }
 
@@ -277,8 +278,23 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       this.dragVelocity.y = 0;
     }
 
-    update(dt) {
+    update(dt, input) {
       super.update(dt);
+
+      // Controlled force application via Arrow Keys or WASD on the selected object
+      this.appliedForce.x = 0;
+      this.appliedForce.y = 0;
+      if (input && this.selectedBall && this.selectedBall !== this.draggingBall) {
+        const pushStrength = 2600;
+        if (input.isKeyDown("ArrowLeft") || input.isKeyDown("KeyA")) this.appliedForce.x -= pushStrength;
+        if (input.isKeyDown("ArrowRight") || input.isKeyDown("KeyD")) this.appliedForce.x += pushStrength;
+        if (input.isKeyDown("ArrowUp") || input.isKeyDown("KeyW")) this.appliedForce.y -= pushStrength * 1.6;
+        if (input.isKeyDown("ArrowDown") || input.isKeyDown("KeyS")) this.appliedForce.y += pushStrength;
+
+        if (this.appliedForce.x !== 0 || this.appliedForce.y !== 0) {
+          this.physics.applyForce(this.selectedBall, this.appliedForce.x, this.appliedForce.y);
+        }
+      }
 
       for (let i = 0; i < this.targets.length; i++) {
         if (this.targets[i].hitTimer > 0) {
@@ -411,6 +427,27 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
           ctx.font = "700 10px system-ui, sans-serif";
           ctx.textAlign = "center";
           ctx.fillText(b.isPlayer ? "P" : `${b.mass}kg`, b.x, b.y + 4);
+        }
+
+        // Controlled keyboard push force arrow
+        if (
+          isSelected &&
+          !isDragging &&
+          (this.appliedForce.x !== 0 || this.appliedForce.y !== 0)
+        ) {
+          const fScale = 0.018;
+          const fx = b.x + Math.max(-75, Math.min(75, this.appliedForce.x * fScale));
+          const fy = b.y + Math.max(-75, Math.min(75, this.appliedForce.y * fScale));
+          ctx.beginPath();
+          ctx.moveTo(b.x, b.y);
+          ctx.lineTo(fx, fy);
+          ctx.strokeStyle = "#16a34a";
+          ctx.lineWidth = 3.5;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(fx, fy, 4.5, 0, Math.PI * 2);
+          ctx.fillStyle = "#16a34a";
+          ctx.fill();
         }
 
         // Drag velocity arrow indicator

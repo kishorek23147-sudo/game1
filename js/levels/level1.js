@@ -17,8 +17,10 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
       this.groundY = worldHeight - 58;
       this.objectZone = { x: 180, y: 78, width: 600, height: 140 };
       this.platforms = [
-        { x: 150, y: worldHeight - 190, width: 200, height: 18, friction: 0.88, restitution: 0.4 },
-        { x: 610, y: worldHeight - 235, width: 200, height: 18, friction: 0.88, restitution: 0.4 },
+        { x: 150, y: worldHeight - 190, width: 200, height: 18, friction: 0.9, restitution: 0.35 },
+        { x: 610, y: worldHeight - 230, width: 200, height: 18, friction: 0.9, restitution: 0.35 },
+        // Simple low-hazard central obstacle / guide bump
+        { x: 325, y: worldHeight - 92, width: 32, height: 34, friction: 0.85, restitution: 0.45 },
       ];
       this.targets = [];
       this.balls = [];
@@ -424,7 +426,7 @@ window.PhysicsPlayground = window.PhysicsPlayground || {};
         this.objectZone.y,
         this.objectZone.width,
         this.objectZone.height,
-        "OBJECT ZONE  •  Drag objects or click to spawn Ball / Box / Block / Weight"
+        "BEGINNER SANDBOX  •  1) Click to Select   2) Drag to Move/Throw   3) WASD / Arrows to Push"
       );
 
       for (let i = 0; i < this.targets.length; i++) {
